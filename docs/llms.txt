@@ -1,6 +1,6 @@
 # DrakeMesh
 
-> DrakeMesh is an open-source Python CLI, MCP (Model Context Protocol) server, and agent skill that converts images and text prompts into production-ready, editable 3D Blender assets using open 3D reconstruction models (TripoSG and TripoSR) on a Google Colab T4 GPU or local hardware.
+> DrakeMesh is an open-source Python CLI, MCP (Model Context Protocol) server, and agent skill that converts images and text prompts into editable 3D Blender assets using open 3D reconstruction models (TripoSG and TripoSR) on a Google Colab T4 GPU or local hardware.
 
 ## Why Use DrakeMesh
 
@@ -12,6 +12,7 @@
 ## Key Capabilities & Profiles
 
 - **High-Detail Geometry (`--profile quality`):** Uses TripoSG for detailed single-image or prompt-based 3D reconstruction.
+- **Photo Projection (`--appearance projected`):** Keep the TripoSG geometry and project source photo pixels into a Blender UV atlas. Registered additional views contribute their own pixels. Hidden surfaces use an approximation.
 - **Textured Assets (`--appearance textured`):** Uses TripoSR with local 2048px UV texture baking in Blender.
 - **Game-Ready Props (`--profile mobile-game --collision convex`):** Generates optimized ~3k-triangle meshes, 512px textures, two LODs, and convex collision meshes.
 - **Fast Prototyping (`--profile draft --appearance clay`):** Rapid 5k-triangle clay previews for quick shape validation.
@@ -22,7 +23,7 @@
 Requires Linux, Python 3.11+, Git, `uv`, and a local Blender installation for post-processing.
 
 ```bash
-uv tool install 'drakemesh[mcp] @ git+https://github.com'
+uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git'
 uv tool install google-colab-cli
 colab sessions
 drakemesh plan

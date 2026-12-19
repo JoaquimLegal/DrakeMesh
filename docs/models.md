@@ -5,6 +5,7 @@ For a single image or prompt, DrakeMesh defaults to **TripoSG on a Colab T4**. T
 | Goal | Selection | Result and license |
 | --- | --- | --- |
 | Detailed sculpture | `--profile quality` or `--engine triposg` | [TripoSG](https://huggingface.co/VAST-AI/TripoSG), MIT, untextured geometry at a 256³ extraction grid |
+| Project the original photo | `--appearance projected` | Keep TripoSG and bake registered photo pixels into UVs. [Photo guide](photo-texture.md) |
 | Color from one image | `--appearance textured` with default routing | [TripoSR](https://huggingface.co/stabilityai/TripoSR), MIT, vertex color baked to a 2048 px UV map in Blender |
 | Fast preview | `--profile draft` | TripoSR, up to roughly 5,000 triangles and vertex color |
 | Small asset | `--profile low-poly` | TripoSR, 4,000 target and 512 px texture |

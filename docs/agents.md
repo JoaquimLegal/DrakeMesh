@@ -9,7 +9,7 @@ Give a coding agent this message with the repository link.
 Use Linux with Python 3.11 or later, Git and [uv](https://docs.astral.sh/uv/). On Windows use a Linux environment with its own executables. The queue uses POSIX locks. Install Blender locally for the finishing step. A Blender 5.3 background process was tested on Linux.
 
 ```sh
-uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.0'
+uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.1'
 uv tool install google-colab-cli
 drakemesh plan
 colab sessions
@@ -37,6 +37,10 @@ Use the command for your client. For an absolute executable path, run `drakemesh
 | stdio | Generic MCP command and arguments |
 
 For skill-aware clients, install [skills/drakemesh](../skills/drakemesh/SKILL.md) in the client's skill directory. For a shell-only client use the CLI. Restart or reload clients that cache tools. Ask the agent to call `model_catalog` and `plan_asset`. Expect quality and TripoSG. The stdio server exposes 25 tools. Client formats are setup examples. Desktop clients and their permission prompts depend on version.
+
+## Project a photo onto a mesh
+
+For `submit_asset` or `revise_asset`, use `appearance="projected"` to use the generation reference. For `adopt_asset`, also send `photo_texture="/absolute/path.png"` and the corresponding `projection_view`. For multiple registered photos send `photo_textures={"front": "/path/front.png", "back": "/path/back.png"}`. Check `mesh_report` for coverage and inspect front and rear renders. See the [photo projection guide](photo-texture.md).
 
 ## Workflow
 

@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const slides = [
   ["ruby.png", "Input image", "Crimson dragon bust with gold horns, the original reference"],
   ["clay.png", "TripoSG mesh", "Neutral clay render of the TripoSG sculpture"],
+  ["projected.png", "Projected photo", "Original photo colors baked onto the TripoSG mesh"],
   ["studio.png", "Blender finish", "TripoSG sculpture with red lacquer and brass materials in Blender"],
 ];
 const tabs = [...$("slides").children];
@@ -10,7 +11,7 @@ tabs.forEach((button, index) => button.onclick = () => {
   tabs.forEach((tab) => tab.setAttribute("aria-pressed", tab === button));
   const [file, label, description] = slides[index];
   $("feature").src = "assets/" + file;
-  $("feature").classList.toggle("clay", index === 1);
+  $("feature").classList.toggle("clay", index === 1 || index === 2);
   $("feature").alt = description;
   $("caption").textContent = "Ruby Drake / " + label;
 });

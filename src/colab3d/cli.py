@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from . import accounts, batch, jobs, notebook
-from .catalog import DEFAULT_PROFILE, FORMATS, PROFILES, VIEWS, capabilities, plan
+from .catalog import APPEARANCES, DEFAULT_PROFILE, FORMATS, PROFILES, PROJECTION_VIEWS, VIEWS, capabilities, plan
 from .common import read_json
 from .transport import Colab
 
@@ -30,8 +30,12 @@ def output_options(parser):
     parser.add_argument("--view", dest="views", action="append", choices=(*VIEWS, "all"), default=[])
     parser.add_argument("--open-blender", action="store_true")
     parser.add_argument("--label", default="")
-    parser.add_argument("--appearance", choices=("auto", "original", "textured", "clay"), default="auto")
-    parser.add_argument("--material-image")
+    parser.add_argument("--appearance", choices=APPEARANCES, default="auto")
+    parser.add_argument("--material-image", help="UV atlas matching the mesh's UV layout.")
+    parser.add_argument("--photo-texture", help="Photo to project. Defaults to the generation input.")
+    parser.add_argument("--projection-view", choices=PROJECTION_VIEWS, default="auto")
+    parser.add_argument("--projection-photo", dest="photo_args", action="append", default=[],
+                        help="Repeat view=path.png for registered photos from multiple directions.")
     parser.add_argument("--no-editable", dest="editable", action="store_false")
     for transform in ("scale", "rotation", "offset"):
         parser.add_argument(f"--{transform}", type=float, nargs=3, metavar=("X", "Y", "Z"))
@@ -45,7 +49,7 @@ def parser():
     sub.add_parser("catalog").add_argument("--compact", action="store_true")
     choose = sub.add_parser("plan")
     generation_options(choose)
-    choose.add_argument("--appearance", choices=("auto", "original", "textured", "clay"), default="auto")
+    choose.add_argument("--appearance", choices=APPEARANCES, default="auto")
     choose.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     choose.add_argument("--prompt-only", action="store_true")
     choose.add_argument("--multiview", action="store_true")
@@ -183,6 +187,14 @@ def dispatch(command, args):
             references[view] = path
         if references:
             args["references"] = references
+        photos = {}
+        for argument in args.pop("photo_args", []):
+            view, separator, path = argument.partition("=")
+            if not separator or not path or view in photos or view not in PROJECTION_VIEWS[1:]:
+                raise ValueError("Use --projection-photo view=path once per valid direction.")
+            photos[view] = path
+        if photos:
+            args["photo_textures"] = photos
         if "all" in args["views"]:
             args["views"] = VIEWS
         return jobs.revise(**args) if command == "revise" else jobs.submit(**args)

@@ -4,12 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "drakemesh"
-version = "0.4.0"
+version = "0.4.1"
 description = "Agent-operated 3D asset generation with Google Colab and Blender"
-readme = "README.md"
+readme = "docs/package.md"
 requires-python = ">=3.11"
 dependencies = ["Pillow>=10,<13"]
 license = "MIT"
+
+[project.urls]
+Homepage = "https://joaquimlegal.github.io/DrakeMesh/"
+Repository = "https://github.com/JoaquimLegal/DrakeMesh"
+Documentation = "https://github.com/JoaquimLegal/DrakeMesh/blob/main/README.md"
+Issues = "https://github.com/JoaquimLegal/DrakeMesh/issues"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.12,<2"]

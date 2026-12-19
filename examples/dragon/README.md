@@ -42,3 +42,9 @@ The last command applies a custom material study to the shipped geometry, saves 
 ## Ruby Drake reference prompt
 
 > Create one premium, striking collector's dragon sculpture as a clean transparent PNG cutout. Square product photo 1:1, full sculpt including the base fits in frame with breathing room, no floor, no shadow outside silhouette. A richly detailed hand-finished fantasy dragon bust, turned toward the viewer's left in a strong three-quarter near-profile. It has a tall arched muscular serpentine neck gracefully curling in an S into a broad, low oval black basalt plinth, a majestic long angular muzzle, closed mouth, two very pronounced sweeping warm ivory horns tipped in antique gold, carved cheek plates, pointed coral-like crown spines receding down its neck. Strong, elegant, visually iconic silhouette. Make it beautiful, powerful and regal. Deep luminous crimson lacquer dragon scales, a gradient into near-black ruby along back, three tiny veins of gold leaf in some scale crevices, antique brass belly plates, one prominent blazing golden amber eye, sharply expressive. Sculptural armored texture and hand-painted material, strong separation of planes. Bright soft studio key from top left with crisp rim light that separates the horns and scales, beautifully lit shadows and exceptional detail across the entire object. Suitable for 3D reconstruction from a single photo. No smoke, no wings, no limbs, no extra props, no glow outside the figure, no typography or logos. Centered sculpture.
+
+## Photo projection comparison
+
+[Photo-projected Ruby Drake](../../docs/assets/ruby-projected.glb) uses the TripoSG shape and the original foreground pixels. Blender baked the color directly into the sculpture's UV atlas. The 2K GLB is included here. The [4K editable scene and map](https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.4.1) are separate downloads.
+
+![Ruby Drake with projected photo colors](../../docs/assets/projected.png)

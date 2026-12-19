@@ -98,6 +98,8 @@ def plan(items, defaults=None, backend="colab", session=None, account=None, allo
             raise ValueError("Each item requires exactly one input.")
         if item.get("device") == "cpu" and (backend != "local" or not item.get("image")):
             raise ValueError("CPU mode requires the local backend and one image.")
+        jobs.validate_projection(item.get("appearance", "auto"), asset, item.get("photo_texture"),
+                                 item.get("projection_view", "auto"), item.get("photo_textures"))
         result = plan_asset(
             profile=item.get("profile", DEFAULT_PROFILE), engine=item.get("engine", "auto"),
             prompt_only=bool(item.get("prompt") and not (item.get("image") or item.get("references"))),

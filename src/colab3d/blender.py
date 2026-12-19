@@ -15,14 +15,15 @@ def executable():
     return shutil.which(os.environ.get("COLAB3D_BLENDER", "blender"))
 
 
-def finish(raw, destination, options, formats, views, material=None):
+def finish(raw, destination, options, formats, views, material=None, photos=None):
     binary = executable()
     if not binary:
         return None
     destination.mkdir(exist_ok=True)
     request = destination / "blender-request.json"
     write_json(request, {"input": str(raw), "destination": str(destination), "options": options,
-                         "formats": formats, "views": views, "material": str(material) if material else None})
+                         "formats": formats, "views": views, "material": str(material) if material else None,
+                         "photos": photos})
     run_worker(binary, request)
     report = read_json(destination / "report.json")
     verify_glb(destination / "asset.glb")

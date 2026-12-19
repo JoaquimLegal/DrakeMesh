@@ -220,8 +220,8 @@ def repair(obj):
         mesh.free()
 
 
-def unwrap(obj):
-    if obj.data.uv_layers:
+def unwrap(obj, force=False):
+    if obj.data.uv_layers and not force:
         return
     activate(obj)
     bpy.ops.object.mode_set(mode="EDIT")
@@ -387,14 +387,16 @@ def main():
     options = request["options"]
     before = mesh_stats(objects)
     textures = 0
+    photo_report = None
     appearance = options.get("appearance", "auto")
     transforms = options.get("transforms", {})
     transform = asset_transform(transforms)
+    projecting = appearance == "projected"
     material = make_image_material(request["material"], output) if request.get("material") else None
     for index, obj in enumerate(objects):
         if obj.data.users > 1:
             obj.data = obj.data.copy()
-        if transforms:
+        if transforms and not projecting:
             local = obj.matrix_world.inverted_safe() @ transform @ obj.matrix_world
             obj.data.transform(local)
             obj.data.update()
@@ -412,9 +414,21 @@ def main():
             clear_appearance(obj)
         elif material:
             assign_image_material(obj, material)
-        elif (appearance != "original" and options["texture_resolution"]
+        elif (appearance not in ("original", "projected") and options["texture_resolution"]
               and obj.data.color_attributes.active_color and not used_images([obj])):
             textures += int(bake_vertex_color(obj, options["texture_resolution"], scene, output, index))
+    if projecting:
+        sys.path.insert(0, str(Path(__file__).parent))
+        from projection import bake_photos
+
+        photo_report = bake_photos(objects, request["photos"], options["texture_resolution"],
+                                  scene, output, activate, unwrap)
+        textures += len(objects)
+        for obj in objects:
+            if transforms:
+                local = obj.matrix_world.inverted_safe() @ transform @ obj.matrix_world
+                obj.data.transform(local)
+                obj.data.update()
     if appearance not in ("original", "clay"):
         resize_textures(objects, options["texture_resolution"], output)
     if appearance == "textured" and not used_images(objects):
@@ -458,6 +472,8 @@ def main():
               "appearance": appearance, "transforms": transforms,
               "formats": exports, "views": request["views"], "lods": lods, "collision": collision,
               "checks": quality_checks(after, texture_sizes, options["target_faces"], options["texture_resolution"])}
+    if photo_report:
+        report["photo_projection"] = photo_report
     (output / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 

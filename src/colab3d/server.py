@@ -44,7 +44,8 @@ def submit_asset(image: str | None = None, prompt: str | None = None, profile: s
                  asset_kind: str = "prop", lods: list[float] | None = None, collision: str = "none",
                  appearance: str = "auto", editable: bool = True, material_image: str | None = None,
                  scale: list[float] | None = None, rotation: list[float] | None = None,
-                 offset: list[float] | None = None) -> dict:
+                 offset: list[float] | None = None, photo_texture: str | None = None,
+                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
     """Queue asynchronously. Colab requests and releases a T4 by default unless a named session is supplied."""
     return jobs.submit(image=image, prompt=prompt, profile=profile, engine=engine, backend=backend, session=session,
                        allocate=allocate, accept_model_terms=accept_model_terms, target_faces=target_faces,
@@ -53,7 +54,8 @@ def submit_asset(image: str | None = None, prompt: str | None = None, profile: s
                        seed=seed, time_limit=time_limit, label=label, reuse=reuse, account=account,
                        references=references, asset_kind=asset_kind, lods=lods, collision=collision, device=device,
                        appearance=appearance, editable=editable, material_image=material_image,
-                       scale=scale, rotation=rotation, offset=offset)
+                       scale=scale, rotation=rotation, offset=offset, photo_texture=photo_texture,
+                       projection_view=projection_view, photo_textures=photo_textures)
 
 
 @server.tool()
@@ -63,13 +65,15 @@ def adopt_asset(path: str, profile: str = "balanced", target_faces: int | None =
                 lods: list[float] | None = None, collision: str = "none", appearance: str = "auto",
                 material_image: str | None = None, scale: list[float] | None = None,
                 rotation: list[float] | None = None, offset: list[float] | None = None,
-                editable: bool = True, label: str = "") -> dict:
+                editable: bool = True, label: str = "", photo_texture: str | None = None,
+                projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
     """Finish an existing local GLB through Blender without GPU generation."""
     return jobs.submit(existing_asset=path, profile=profile, target_faces=target_faces, texture_size=texture_size,
                        formats=formats or ("glb",), views=VIEWS if views == ["all"] else (views or ()),
                        open_blender=open_blender, asset_kind=asset_kind, lods=lods, collision=collision,
                        appearance=appearance, material_image=material_image, scale=scale, rotation=rotation,
-                       offset=offset, editable=editable, label=label)
+                       offset=offset, editable=editable, label=label, photo_texture=photo_texture,
+                       projection_view=projection_view, photo_textures=photo_textures)
 
 
 @server.tool()
@@ -80,13 +84,15 @@ def revise_asset(job_id: str, variant: str = "raw", profile: str = "balanced",
                  texture_size: int | None = None, formats: list[str] | None = None,
                  views: list[str] | None = None, open_blender: bool = False, label: str = "",
                  editable: bool = True, asset_kind: str = "prop", lods: list[float] | None = None,
-                 collision: str = "none") -> dict:
+                 collision: str = "none", photo_texture: str | None = None,
+                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
     """Create a separate editable Blender version from an existing job without recomputing inference."""
     return jobs.revise(
         job_id=job_id, variant=variant, profile=profile, appearance=appearance, material_image=material_image,
         scale=scale, rotation=rotation, offset=offset, target_faces=target_faces, texture_size=texture_size,
         formats=formats or (), views=VIEWS if views == ["all"] else (("perspective",) if views is None else views),
         open_blender=open_blender, label=label, editable=editable, asset_kind=asset_kind, lods=lods, collision=collision,
+        photo_texture=photo_texture, projection_view=projection_view, photo_textures=photo_textures,
     )
 
 
@@ -180,6 +186,9 @@ class BatchItem(TypedDict, total=False):
     appearance: str
     editable: bool
     material_image: str
+    photo_texture: str
+    projection_view: str
+    photo_textures: dict[str, str]
     scale: list[float]
     rotation: list[float]
     offset: list[float]

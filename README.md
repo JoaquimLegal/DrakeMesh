@@ -18,7 +18,7 @@ DrakeMesh runs 3D reconstruction on a **Google Colab T4** or your own machine. U
 Use Linux with Python 3.11+, Git and [uv](https://docs.astral.sh/uv/). Install Blender locally for editable BLEND files, conversion and previews. Without Blender, DrakeMesh keeps the original GLB.
 
 ```sh
-uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.0'
+uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.1'
 uv tool install google-colab-cli
 colab sessions
 drakemesh plan
@@ -48,6 +48,7 @@ drakemesh adopt docs/assets/ruby-drake.glb --profile low-poly --view all --forma
 | Want | Add to submit | What changes |
 | --- | --- | --- |
 | Fine geometry | `--profile quality` | Default TripoSG route for a single image or prompt |
+| Direct photo color | `--appearance projected` | Keep TripoSG and bake projected photo pixels into the mesh UVs |
 | UV color | `--appearance textured` | TripoSR plus a local 2048 px bake |
 | Small game asset | `--profile mobile-game --collision convex` | 3k prop target, 512 px map, two LODs and a collision proxy |
 | Fast shape check | `--profile draft --appearance clay` | TripoSR with a 5k target and no material |
@@ -63,6 +64,20 @@ drakemesh package JOB_ID
 ```
 
 Revisions get a new ID. Use `--variant finished` to revise the processed mesh. Export GLB, BLEND, OBJ, FBX, STL or PLY. Live import uses an optional local bridge. The [model guide](docs/models.md) explains texture options, experimental prompt and multiview routes, hardware requirements and weight licenses.
+
+## Project the source photograph
+
+Use projected appearance when preserving the reference's colors and markings matters. The default keeps the TripoSG shape and bakes a 2048 px UV map in Blender. For an existing job or GLB the bake is local.
+
+```sh
+drakemesh submit --image dragon.png --appearance projected --view all
+drakemesh revise JOB_ID --appearance projected --texture-size 4096 --view front --view back
+drakemesh adopt dragon.glb --appearance projected --photo-texture dragon.png --projection-view front
+```
+
+Use a tightly framed transparent PNG and the same angle as the reconstruction. Add registered photos with `--projection-photo front=front.png --projection-photo back=back.png` when you have the real views. The bake preserves visible pixels, including shadows in the input. Unseen surfaces are approximated. Use `mesh-info` for the estimated directly covered share. A 4K UV map can retain more sampled detail when it exists in the source photo.
+
+[Photo-projection guide](docs/photo-texture.md) · [Textured GLB](docs/assets/ruby-projected.glb) · [Editable 4K Blender scene and PNG](https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.4.1)
 
 ## Inspect before delivery
 

@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import blender
-from .catalog import DEFAULT_PROFILE, FORMATS, REFERENCE_VIEWS, VIEWS, plan
+from .catalog import DEFAULT_PROFILE, FORMATS, PROJECTION_VIEWS, REFERENCE_VIEWS, VIEWS, plan
 from .common import digest, read_json, verify_glb, write_json
 from .transport import resolve_allocation, runner_bundle
 
@@ -112,12 +112,29 @@ def normalize_image(source, dest, max_side=1536):
         image.save(dest, "PNG")
 
 
+def validate_projection(appearance, existing_asset, photo_texture, projection_view, photo_textures):
+    if projection_view not in PROJECTION_VIEWS:
+        raise ValueError("Unknown projection view.")
+    if photo_texture and photo_textures:
+        raise ValueError("Use a single projection photo or labeled projection photos.")
+    if photo_textures is not None and not isinstance(photo_textures, dict):
+        raise ValueError("Projection photos must map view names to paths.")
+    if set(photo_textures or {}) - (set(PROJECTION_VIEWS) - {"auto"}):
+        raise ValueError("Unknown view in projection photos.")
+    if appearance == "projected":
+        if existing_asset and not (photo_texture or photo_textures):
+            raise ValueError("Supply a projection photo when projecting on an existing GLB.")
+    elif photo_texture or photo_textures or projection_view != "auto":
+        raise ValueError("Photo projection options require projected appearance.")
+
+
 def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", backend="colab", session=None,
            allocate=None, accept_model_terms=False, target_faces=None, texture_size=None,
            formats=("glb",), views=(), open_blender=False, seed=42, time_limit=2400, label="",
            reuse=True, existing_asset=None, account=None, references=None, asset_kind="prop", lods=None, collision="none",
            start=True, batch_id=None, device="cuda", appearance="auto", editable=True,
-           material_image=None, scale=None, rotation=None, offset=None, parent_job=None):
+           material_image=None, scale=None, rotation=None, offset=None, parent_job=None,
+           photo_texture=None, projection_view="auto", photo_textures=None):
     prompt = (prompt or "").strip()
     if references and (image or existing_asset or "front" not in references
                        or not 2 <= len(references) <= 4 or set(references) - set(REFERENCE_VIEWS)):
@@ -142,7 +159,9 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
     if backend == "colab":
         from .transport import Colab
         Colab(session, account)
-    if material_image and appearance in ("original", "clay"):
+    validate_projection(appearance, existing_asset, photo_texture, projection_view, photo_textures)
+    photo_textures = photo_textures or {}
+    if material_image and appearance not in ("auto", "textured"):
         raise ValueError("Choose auto or textured when supplying a texture.")
     transforms = {"scale": scale, "rotation": rotation, "offset": offset}
     for name, vector in transforms.items():
@@ -162,6 +181,10 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
     options = routing["options"]
     options["generated"] = not existing_asset
     options["appearance"] = appearance
+    if appearance == "projected":
+        options["projection_view"] = (
+            "back" if selected == "triposr" else "front"
+        ) if projection_view == "auto" else projection_view
     options["transforms"] = {name: vector for name, vector in transforms.items() if vector is not None}
     base = root() / "jobs"
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -191,6 +214,15 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
         if material_image:
             normalize_image(Path(material_image).expanduser().resolve(), work / "material.png", max_side=4096)
             material_hash = digest(work / "material.png")
+        photo_hash = None
+        if photo_texture:
+            normalize_image(Path(photo_texture).expanduser().resolve(), work / "photo.png", max_side=4096)
+            photo_hash = digest(work / "photo.png")
+        projection_hashes = {}
+        for view, source_path in sorted(photo_textures.items()):
+            source = work / f"photo-{view}.png"
+            normalize_image(Path(source_path).expanduser().resolve(), source, max_side=4096)
+            projection_hashes[view] = digest(source)
         bundle = runner_bundle()
         request = {"engine": selected, "profile": profile, "seed": seed, "precision": "fp32" if device == "cpu" else "fp16", "device": device,
                    "image_sha256": checksum if image or references else None, "prompt": prompt,
@@ -200,11 +232,12 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
                    "views": list(dict.fromkeys(views)),
                    "backend": backend, "session": session or (f"colab3d-{job_id[:12]}" if allocate else None),
                    "allocate": allocate, "open_blender": open_blender, "account": account,
-                   "batch_id": batch_id, "material_sha256": material_hash, "parent_job": parent_job}
-        worker_version = digest(Path(blender.__file__).with_name("blender_worker.py"))
+                   "batch_id": batch_id, "material_sha256": material_hash, "projection_sha256": photo_hash, "projection_view_sha256": projection_hashes, "parent_job": parent_job}
+        worker_version = [digest(Path(blender.__file__).with_name(name))
+                          for name in ("blender_worker.py", "projection.py")]
         key = hashlib.sha256(json.dumps([hashlib.sha256(bundle).hexdigest(), worker_version, selected, profile,
                                          checksum, view_hashes, prompt if not (image or references) else "", seed, device, routing["options"], request["formats"],
-                                         request["views"], open_blender, backend == "asset", material_hash, parent_job],
+                                         request["views"], open_blender, backend == "asset", material_hash, photo_hash, projection_hashes, parent_job],
                                         sort_keys=True).encode()).hexdigest()
         can_reuse = reuse and backend != "notebook" and not existing_asset
         raw_options = {"surface_resolution": routing["options"]["surface_resolution"]}
@@ -345,7 +378,8 @@ def preview(job_id, view="sheet"):
     if view not in (*VIEWS, "sheet", "reference"):
         raise ValueError("Unknown view.")
     job = directory(job_id)
-    candidates = ([job / "input.png"] if view == "reference"
+    candidates = ([job / name for name in ("photo.png", "photo-front.png", "input.png")]
+                  + sorted(job.glob("photo-*.png")) if view == "reference"
                   else [job / folder / f"{view}.png" for folder in ("previews", "finished")])
     for path in candidates:
         if path.is_file():
@@ -394,7 +428,7 @@ def mesh_info(job_id, compact=False):
     if not result:
         raise ValueError("The report requires a Blender finishing pass.")
     if compact:
-        keys = ("triangles_in", "triangles_out", "requested_triangles", "textures", "lods", "collision", "checks")
+        keys = ("triangles_in", "triangles_out", "requested_triangles", "textures", "lods", "collision", "checks", "photo_projection")
         data = {key: result[key] for key in keys if key in result}
         if "after" in result:
             fields = ("objects", "vertices", "edges", "polygons", "materials", "objects_with_uv",
@@ -407,14 +441,30 @@ def mesh_info(job_id, compact=False):
 def revise(job_id, variant="raw", profile="balanced", target_faces=None, texture_size=None,
            appearance="auto", material_image=None, scale=None, rotation=None, offset=None,
            formats=(), views=("perspective",), open_blender=False, label="", editable=True,
-           asset_kind="prop", lods=None, collision="none"):
+           asset_kind="prop", lods=None, collision="none", photo_texture=None, projection_view="auto", photo_textures=None):
     original = artifact(job_id, variant)
+    if appearance == "projected":
+        parent = directory(job_id)
+        request = read_json(parent / "request.json")
+        if not photo_texture and not photo_textures:
+            if request.get("projection_view_sha256"):
+                photo_textures = {view: str(parent / f"photo-{view}.png")
+                                  for view in request["projection_view_sha256"]}
+            elif request.get("view_sha256") and not (parent / "photo.png").is_file():
+                photo_textures = {view: str(parent / f"{view}.png") for view in request["view_sha256"]}
+        if not photo_texture and not photo_textures:
+            photo_texture = next((str(parent / name) for name in ("photo.png", "input.png")
+                                  if (parent / name).is_file()), None)
+        if projection_view == "auto":
+            projection_view = request["options"].get("projection_view") or (
+                "back" if request["engine"] == "triposr" else "front")
     return submit(
         existing_asset=str(original), parent_job=job_id, profile=profile, target_faces=target_faces,
         texture_size=texture_size, appearance=appearance, material_image=material_image, scale=scale,
         rotation=rotation, offset=offset, formats=formats, views=views, open_blender=open_blender,
         label=label or f"{status(job_id)['label'][:147]} · revision", editable=editable,
         asset_kind=asset_kind, lods=lods, collision=collision,
+        photo_texture=photo_texture, projection_view=projection_view, photo_textures=photo_textures,
     )
 
 

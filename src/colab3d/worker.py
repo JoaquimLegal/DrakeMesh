@@ -121,6 +121,24 @@ def record(job, path):
     return {"path": str(path.relative_to(job)), "bytes": path.stat().st_size, "sha256": digest(path)}
 
 
+def projection_photos(job, request):
+    labeled = request.get("projection_view_sha256") or {}
+    references = request.get("view_sha256") or {}
+    explicit = request.get("projection_sha256")
+    if labeled:
+        entries = {view: (job / f"photo-{view}.png", sha) for view, sha in labeled.items()}
+    elif references and not explicit:
+        entries = {view: (job / f"{view}.png", sha) for view, sha in references.items()}
+    else:
+        generated = (read_json(job / "job.json").get("generation") or {}).get("reference_sha256")
+        expected = explicit or request.get("image_sha256") or generated
+        entries = {request["options"]["projection_view"]: (job / ("photo.png" if explicit else "input.png"), expected)}
+    for view, (path, checksum) in entries.items():
+        if not path.is_file() or (checksum and digest(path) != checksum):
+            raise ValueError(f"Projection photo for {view} is missing or has been modified.")
+    return {view: str(path) for view, (path, _) in entries.items()}
+
+
 def finalize(job, request):
     raw = job / "raw.glb"
     verify_glb(raw)
@@ -133,7 +151,10 @@ def finalize(job, request):
             material = job / "material.png" if request.get("material_sha256") else None
             if material and digest(material) != request["material_sha256"]:
                 raise ValueError("Local texture changed before finishing.")
-            report = blender.finish(raw, stage, request["options"], request["formats"], request["views"], material)
+            photos = None
+            if request["options"].get("appearance") == "projected":
+                photos = projection_photos(job, request)
+            report = blender.finish(raw, stage, request["options"], request["formats"], request["views"], material, photos)
             if report:
                 if report["views"]:
                     blender.sheet([stage / (view + ".png") for view in report["views"]], stage / "sheet.png")

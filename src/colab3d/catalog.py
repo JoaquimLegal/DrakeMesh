@@ -4,6 +4,8 @@ from dataclasses import asdict
 from .engines import catalog, get_engine
 
 DEFAULT_PROFILE = "quality"
+APPEARANCES = ("auto", "original", "textured", "projected", "clay")
+PROJECTION_VIEWS = ("auto", "front", "back", "left", "right", "top", "bottom")
 PROFILES = {
     "quality": {"engine": "triposg", "surface_resolution": 256, "target_faces": 0, "texture_resolution": 2048},
     "draft": {"engine": "triposr", "surface_resolution": 128, "target_faces": 5000, "texture_resolution": 0},
@@ -47,19 +49,19 @@ def plan(profile=DEFAULT_PROFILE, engine="auto", prompt_only=False, accept_model
         raise ValueError("Choose prop, character, environment or sculpture.")
     options = dict(PROFILES[profile])
     default = options.pop("engine")
-    if appearance not in ("auto", "original", "textured", "clay"):
-        raise ValueError("Choose auto, original, textured or clay for appearance.")
+    if appearance not in APPEARANCES:
+        raise ValueError("Choose auto, original, textured, projected or clay for appearance.")
     if device not in ("cuda", "cpu"):
         raise ValueError("Choose cuda or cpu.")
     if device == "cpu" and (prompt_only or multiview):
         raise ValueError("CPU mode needs a single image.")
-    if material_image and appearance in ("clay", "original"):
+    if material_image and appearance not in ("auto", "textured"):
         raise ValueError("Choose auto or textured when supplying a texture.")
     if texture_size and appearance in ("clay", "original"):
-        raise ValueError("A texture size requires auto or textured appearance.")
-    if appearance == "textured" and texture_size == 0:
+        raise ValueError("A texture size requires auto, textured or projected appearance.")
+    if appearance in ("textured", "projected") and texture_size == 0:
         raise ValueError("Textured appearance needs a nonzero texture size.")
-    wants_color = bool(texture_size or appearance == "textured") and not material_image
+    wants_color = bool(texture_size or appearance == "textured") and not material_image and appearance != "projected"
     if engine == "auto":
         if multiview:
             engine = "hunyuan-2-mv-turbo"
@@ -89,10 +91,12 @@ def plan(profile=DEFAULT_PROFILE, engine="auto", prompt_only=False, accept_model
         options["texture_resolution"] = texture_size
     if selected.appearance == "geometry" and wants_color:
         raise ValueError("This engine generates geometry only. Use TripoSR or Stable Fast 3D for color.")
-    if selected.appearance == "geometry" and not material_image:
+    if selected.appearance == "geometry" and not material_image and appearance != "projected":
         options["texture_resolution"] = 0
     if appearance in ("original", "clay"):
         options["texture_resolution"] = 0
+    elif appearance == "projected":
+        options["texture_resolution"] = texture_size or 2048
     elif (appearance == "textured" or material_image) and not options["texture_resolution"]:
         options["texture_resolution"] = 1024
     if lods is None:
@@ -124,8 +128,10 @@ def capabilities(compact=False):
     if compact:
         return {"version": 4, "default_profile": DEFAULT_PROFILE, "profiles": list(PROFILES), "engines": list(catalog()),
                 "formats": FORMATS, "backends": ["colab", "local", "notebook"], "batch": True,
-                "reference_views": REFERENCE_VIEWS, "colab_default_gpu": "T4"}
+                "reference_views": REFERENCE_VIEWS, "colab_default_gpu": "T4", "appearances": APPEARANCES,
+                "projection_views": PROJECTION_VIEWS}
     return {"version": 4, "default_profile": DEFAULT_PROFILE, "profiles": PROFILES, "engines": [asdict(engine) for engine in catalog().values()],
             "formats": FORMATS, "views": VIEWS, "reference_views": REFERENCE_VIEWS,
             "text_to_image": TEXT_MODEL, "backends": ["colab", "local", "notebook"], "batch": True,
-            "research": RESEARCH_MODELS, "colab_default_gpu": "T4"}
+            "research": RESEARCH_MODELS, "colab_default_gpu": "T4", "appearances": APPEARANCES,
+            "projection_views": PROJECTION_VIEWS}
