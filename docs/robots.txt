@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://joaquimlegal.github.io/DrakeMesh/sitemap.xml
