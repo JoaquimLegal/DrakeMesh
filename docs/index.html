@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrakeMesh — From image to editable 3D</title>
+<meta name="description" content="Turn a photo or prompt into an editable Blender asset with open models, a Colab T4 and your coding agent. Inspect and download the Ruby Drake demo.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="DrakeMesh • Agent-driven 3D generation">
+<meta property="og:image" content="https://joaquimlegal.github.io/DrakeMesh/assets/studio.png">
+<link rel="icon" href="assets/mark.svg"><link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"><script defer src="site.js"></script>
+</head>
+<body>
+<svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+ <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+</svg>
+<header><nav class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" width="39" height="39" alt="">DrakeMesh</a>
+<div class="links"><a href="#demo">Demo</a><a href="#models">Models</a><a href="#install">Install</a><a href="#agents">Agents</a></div>
+<a class="github" href="https://github.com/JoaquimLegal/DrakeMesh">GitHub <svg><use href="#out"/></svg></a></nav></header>
+<main class="wrap">
+<section class="hero">
+<div class="intro">
+<p class="eyebrow"><span></span> Open source 3D toolkit</p>
+<h1>From image<br>to editable <em>3D.</em></h1>
+<p class="lede">Give your agent a photo or a prompt. Generate a mesh on a Colab T4, inspect it from every angle and keep editing in Blender.</p>
+<div class="actions"><a href="#install" class="btn primary">Get started <svg><use href="#arrow"/></svg></a><a href="#demo" class="btn"><svg><use href="#cube"/></svg> View in 3D</a></div>
+</div>
+<figure class="showcase">
+<div class="hero-art"><img id="feature" fetchpriority="high" src="assets/ruby.png" alt="Crimson dragon bust with gold horns, the original reference"></div>
+<figcaption><span id="caption" aria-live="polite">Ruby Drake / Input image</span><div id="slides">
+<button aria-label="Input image" aria-pressed="true"></button><button aria-label="TripoSG geometry" aria-pressed="false"></button><button aria-label="Blender studio render" aria-pressed="false"></button></div></figcaption>
+</figure>
+</section>
+<div class="rail"><span>Colab T4</span><span>Blender</span><span>Python CLI</span><span>25 MCP tools</span><span>MIT license</span></div>
+<section id="demo" class="split block">
+<div class="viewer"><img src="assets/clay.png" loading="lazy" alt="Raw shape of the TripoSG dragon" id="poster">
+<canvas hidden id="mesh" tabindex="0" aria-label="Ruby Drake 3D viewer. Drag or use the arrow keys to rotate."></canvas>
+<button id="load" class="btn primary"><svg><use href="#cube"/></svg> Load 3D mesh</button>
+<p id="hint" role="status">10 MB GLB</p></div>
+<div class="details"><p class="eyebrow"><span></span> Live demo</p>
+<h2>Meet Ruby Drake.</h2><p>One image, two reconstructions. Rotate the TripoSG sculpture here, or download the TripoSR version with a baked color map.</p>
+<dl><div><dt>Geometry</dt><dd>434,920 triangles</dd></div><div><dt>Game asset</dt><dd>39,986 triangles</dd></div><div><dt>Base color</dt><dd>2,048 × 2,048</dd></div></dl>
+<div class="downloads"><a href="assets/ruby-drake.glb" download><svg><use href="#download"/></svg> Sculpture</a><a href="assets/ruby-game.glb" download><svg><use href="#download"/></svg> Textured</a><a href="assets/ruby-low.glb" download><svg><use href="#download"/></svg> Low poly</a></div>
+</div></section>
+<section id="models" class="block">
+<p class="eyebrow"><span></span> Model selection</p><h2>Pick the right mesh.</h2>
+<p>The default prioritizes shape. Switch profiles for a smaller triangle budget or a UV texture. Each example below uses the same reference.</p>
+<div class="gallery">
+<article><img loading="lazy" src="assets/low.png" alt="Simplified low poly dragon"><h3>Low poly</h3><p>3,984 triangles from the sculpture. Use <code>adopt --profile low-poly</code> on the GLB.</p></article>
+<article><img loading="lazy" src="assets/clay.png" alt="High-detail neutral dragon"><h3>Detailed shape</h3><p>TripoSG with <code>--profile quality</code>. Keep the original geometry for sculpting.</p></article>
+<article><img loading="lazy" src="assets/studio.png" alt="Finished Blender material study"><h3>Studio finish</h3><p>Red lacquer and brass applied in Blender. <a href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/examples/dragon/studio.py">See the material script <svg><use href="#out"/></svg></a></p></article>
+</div>
+<a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/models.md">Compare engines and licenses <svg><use href="#out"/></svg></a></section>
+<section class="block split" id="install"><div><p class="eyebrow"><span></span> Quick start</p><h2>Make your first asset.</h2><p>Use Linux, Python 3.11+, Git and uv. Install Blender for local finishing. Sign in to Colab on your machine. T4 availability depends on your account and capacity.</p></div>
+<div class="terminal"><div class="bar">Terminal<button class="copy" aria-label="Copy install commands"><svg><use href="#copy"/></svg></button></div>
+<pre><code>uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.0'
+uv tool install google-colab-cli
+colab sessions
+drakemesh plan</code></pre>
+<div class="bar">Generate from your image<button class="copy" aria-label="Copy generation command"><svg><use href="#copy"/></svg></button></div>
+<pre><code>drakemesh submit --image dragon.png --view all</code></pre></div></section>
+<section class="block split" id="agents"><div><p class="eyebrow"><span></span> For agents</p><h2>Bring your own agent.</h2><p>Connect via MCP or use the JSON CLI. The agent can track a batch, inspect the views and revise an asset without another GPU run.</p><a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/agents.md">Agent setup guide <svg><use href="#out"/></svg></a></div>
+<div class="terminal"><div class="bar"><label for="client">Client</label><select id="client"><option value="codex">Codex</option><option value="claude-code">Claude Code</option><option value="claude-desktop">Claude Desktop</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="vscode">VS Code</option><option value="opencode">OpenCode</option><option value="stdio">Other stdio</option></select><button class="copy" aria-label="Copy client command"><svg><use href="#copy"/></svg></button></div>
+<pre><code id="client-code">drakemesh agent-config codex</code></pre><p>Run this to print a configuration. Review it before adding the server to your client.</p></div></section>
+</main><footer class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" alt="" width="31" height="31">DrakeMesh</a><a href="https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.4.0">v0.4.0</a><a href="https://github.com/JoaquimLegal/DrakeMesh">GitHub <svg><use href="#out"/></svg></a></footer>
+</body></html>

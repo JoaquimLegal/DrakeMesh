@@ -1,0 +1,83 @@
+@font-face{font-family:Space;src:url(assets/space-grotesk.woff2) format('woff2');font-weight:300 700;font-display:swap}
+:root{color-scheme:dark;--red:#ff5045;--line:#242424;--dim:#a6a6aa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#000;color:#fafafa;font:16px/1.55 Space,Arial,sans-serif}
+.wrap{width:min(1160px,89%);margin:auto}
+a{color:inherit;text-decoration:none}
+button,select{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+.icons{display:none}
+svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:-.2em}
+header{border-bottom:1px solid #1c1c1c}
+nav,footer,.brand,.links,.github,.actions,.btn,figcaption,.rail,.bar,.downloads,.downloads a,.more,.eyebrow,#slides{display:flex;align-items:center}
+nav,figcaption,.rail,.bar{justify-content:space-between}
+nav{height:82px}
+.brand{gap:9px;font-weight:700;font-size:23px;letter-spacing:-1.25px}
+.links{gap:36px;color:#bbb;font-size:15px}
+.github,.btn{border:1px solid #383838;border-radius:9px;gap:11px;font-weight:600}
+.github{padding:8px 17px;font-size:15px}
+.links a:hover,.downloads a:hover,.more:hover,footer a:hover,article a:hover{color:var(--red)}
+.hero,.split,.gallery{display:grid;align-items:center}
+.hero{grid-template-columns:1fr 1fr;min-height:min(735px,80vh);padding:48px 0 50px}
+.eyebrow,figcaption,.rail,.bar,#hint{font:500 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.25px;color:#b8b8bc}
+.eyebrow{gap:10px;margin:0 0 25px;color:var(--red)}
+.eyebrow span{display:block;width:19px;height:2px;background:currentColor}
+h1,h2,h3,p,figure,pre{margin:0}
+h1,h2,h3{line-height:1.03;letter-spacing:-.065em;font-weight:600}
+h1{font-size:clamp(55px,6.34vw,85px);margin-left:-.045em}
+em{font-style:normal;color:var(--red)}
+p{font-family:Arial,sans-serif;color:var(--dim);line-height:1.65;font-size:17px;max-width:590px}
+.lede{margin-top:27px;max-width:465px;font-size:19px;line-height:1.6}
+.actions{margin-top:36px;gap:13px}
+.btn{justify-content:center;padding:14px 22px;min-height:51px;white-space:nowrap;background:#080808}
+.primary{background:var(--red);border-color:var(--red);color:#090606}
+.btn:hover,.github:hover{border-color:#bbb}
+.primary:hover{background:#ff7267;border-color:#ff7267}
+.showcase{width:100%;max-width:570px;justify-self:end}
+.hero-art{position:relative;background:radial-gradient(ellipse,#34080677,transparent 68%);aspect-ratio:1.06}
+.hero-art img{position:absolute;width:100%;height:100%;object-fit:contain}
+.hero-art img.clay{border-radius:4%;object-fit:contain}
+figcaption{margin:18px auto 0;width:87%;font-size:11px;letter-spacing:1px}
+#slides{gap:2px}
+#slides button{padding:12px 3px}
+#slides button:after{content:"";display:block;height:3px;width:25px;background:#464646}
+#slides button[aria-pressed=true]:after{background:var(--red)}
+.rail{gap:15px;padding:26px 0;border-top:1px solid var(--line);color:#a4a4aa;flex-wrap:wrap}
+.rail span{display:flex;align-items:center;gap:11px}
+.rail span:before{content:"";display:block;width:6px;height:6px;border:1px solid #777;transform:rotate(45deg)}
+.block{border-top:1px solid var(--line);padding:100px 0}
+.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8%}
+h2{font-size:clamp(39px,4vw,58px);margin:0 0 20px}
+h3{font-size:27px;letter-spacing:-1px;margin:23px 0 12px}
+.viewer,.terminal,.gallery img{background:#0e0e10;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.viewer{position:relative;aspect-ratio:1}
+.viewer img,canvas{width:100%;height:100%;object-fit:contain}
+canvas{cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.viewer .btn,#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:12%}
+#hint{bottom:3%;font-size:11px;white-space:nowrap;color:#fff;background:#101012de;padding:4px 10px;border-radius:4px}
+dl{margin:32px 0}
+dl div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:14px 0}
+dt{color:var(--dim)}
+dd{margin:0;font-weight:600}
+.downloads,.downloads a,.more{gap:7px;font-weight:600}
+.downloads{gap:20px;flex-wrap:wrap}
+.gallery{grid-template-columns:repeat(3,1fr);align-items:start;gap:28px;margin-top:44px}
+.gallery img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#14151a}
+article p,.terminal p{font-size:16px}
+article a{color:white}
+.more{margin-top:32px;width:fit-content}
+.bar{background:#141415;border-bottom:1px solid var(--line);padding:14px 22px;gap:15px}
+.copy{display:flex;margin-left:auto;font-size:15px;height:24px;align-items:center}
+code{font:14px/1.8 ui-monospace,monospace;color:#eee}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:22px}
+.terminal p{padding:0 22px 22px}
+select{font:500 15px Space;background:#141415}
+footer.wrap{gap:30px;font-size:14px;padding:35px 0;border-top:1px solid var(--line)}
+footer .brand{margin-right:auto;font-size:19px}
+@media(max-width:950px){.hero{min-height:0}.lede{font-size:17px}.actions{gap:9px}.btn{font-size:15px;padding:12px 16px}.gallery{gap:18px}.split{gap:5%}.links{gap:23px}}
+@media(max-width:760px){nav{height:68px}.links{display:none}.brand{font-size:21px}.github{font-size:14px;padding:6px 12px}.hero,.split,.gallery{grid-template-columns:1fr}.hero{padding:60px 0 34px;gap:40px}.eyebrow{margin-bottom:19px;font-size:11px}h1{font-size:clamp(46px,11.7vw,74px)}.lede{margin-top:20px}.actions{margin-top:26px}.showcase{justify-self:center}.rail{justify-content:center;gap:14px 21px;font-size:10px}.block{padding:61px 0}.split{gap:34px}.gallery{gap:34px}figcaption{width:97%;font-size:10px}.downloads{gap:15px;font-size:15px}footer.wrap{gap:14px}.viewer{max-width:520px}.gallery img{aspect-ratio:1.12}.bar{padding:12px 16px}pre{padding:16px}}
+@media(max-width:375px){.btn{font-size:14px;padding:11px}.actions{gap:8px}footer .brand{font-size:17px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+[hidden]{display:none!important}

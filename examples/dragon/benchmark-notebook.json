@@ -1,0 +1,9 @@
+{
+  "backend": "notebook",
+  "defaults": {"image": "docs/assets/ruby.png", "seed": 42, "views": ["all"]},
+  "items": [
+    {"label": "Ruby draft", "profile": "draft", "appearance": "clay"},
+    {"label": "Ruby game", "profile": "hero-game", "appearance": "textured"},
+    {"label": "Ruby sculpture", "profile": "quality"}
+  ]
+}

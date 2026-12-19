@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drakemesh"
+version = "0.4.0"
+description = "Agent-operated 3D asset generation with Google Colab and Blender"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["Pillow>=10,<13"]
+license = "MIT"
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
+
+[project.scripts]
+drakemesh = "colab3d.cli:main"
+drakemesh-mcp = "colab3d.server:main"
+colab3d = "colab3d.cli:main"
+colab3d-mcp = "colab3d.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
