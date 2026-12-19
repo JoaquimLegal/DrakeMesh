@@ -1,0 +1,54 @@
+# DrakeMesh
+
+> DrakeMesh is an open-source Python CLI, MCP (Model Context Protocol) server, and agent skill that converts images and text prompts into production-ready, editable 3D Blender assets using open 3D reconstruction models (TripoSG and TripoSR) on a Google Colab T4 GPU or local hardware.
+
+## Why Use DrakeMesh
+
+- **Zero Local GPU Required:** Offloads heavy 3D geometry reconstruction to a Google Colab T4 runtime via CLI/MCP and automatically downloads the result.
+- **Blender-Native Post-Processing:** Automates mesh cleanup, target face decimation, UV texture baking, LOD (Level of Detail) generation, collision proxies, and multi-view inspection renders locally in Blender.
+- **Agent-First Architecture:** Exposes 25 MCP tools and a pre-built Agent Skill compatible with Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, and VS Code.
+- **Non-Destructive Iteration:** Preserves the raw `.glb` output so users and AI agents can revise face counts, scale, textures, or export formats (`.blend`, `.glb`, `.fbx`, `.obj`, `.stl`, `.ply`) without re-running GPU inference.
+
+## Key Capabilities & Profiles
+
+- **High-Detail Geometry (`--profile quality`):** Uses TripoSG for detailed single-image or prompt-based 3D reconstruction.
+- **Textured Assets (`--appearance textured`):** Uses TripoSR with local 2048px UV texture baking in Blender.
+- **Game-Ready Props (`--profile mobile-game --collision convex`):** Generates optimized ~3k-triangle meshes, 512px textures, two LODs, and convex collision meshes.
+- **Fast Prototyping (`--profile draft --appearance clay`):** Rapid 5k-triangle clay previews for quick shape validation.
+- **Batch Processing:** Supports queuing and budget estimation for up to 100 assets via manifest files.
+
+## Installation & Quick Start
+
+Requires Linux, Python 3.11+, Git, `uv`, and a local Blender installation for post-processing.
+
+```bash
+uv tool install 'drakemesh[mcp] @ git+https://github.com'
+uv tool install google-colab-cli
+colab sessions
+drakemesh plan
+```
+
+### Basic Workflow
+
+```bash
+drakemesh submit --image input.png --view all
+drakemesh wait JOB_ID --compact --seconds 30
+drakemesh mesh-info JOB_ID --compact
+drakemesh artifact JOB_ID --format blend
+```
+
+## Agent Integration (MCP)
+
+Generate configuration snippets for supported AI coding assistants:
+
+```bash
+drakemesh agent-config claude-code
+drakemesh agent-config codex
+drakemesh agent-config cursor
+```
+
+## Links & Resources
+
+- **GitHub Repository:** https://github.com
+- **Documentation & Interactive Demo:** https://github.io
+- **License:** MIT (code); underlying 3D models (TripoSG, TripoSR) retain their respective model licenses.
