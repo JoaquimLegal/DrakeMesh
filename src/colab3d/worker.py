@@ -78,6 +78,9 @@ def colab_generation(job, request, session_checked=False):
         if not request["image_sha256"]:
             colab.fetch(directory_name, "input.png", job / "input.png",
                         result["reference_bytes"], result["reference_sha256"], MAX_IMAGE)
+        if result.get("foreground_sha256"):
+            colab.fetch(directory_name, "foreground.png", job / "foreground.png",
+                        result["foreground_bytes"], result["foreground_sha256"], MAX_IMAGE)
         colab.fetch(directory_name, "asset.glb", job / "raw.glb", result["bytes"], result["sha256"], MAX_ASSET)
     except Exception:
         if worker and directory_name:
@@ -97,7 +100,7 @@ def local_generation(job, request):
     runtime = root() / "local-runtime" / "jobs" / job.name
     runtime.mkdir(parents=True, exist_ok=True)
     if not (runtime / "remote.json").exists():
-        names = ["request.json", "input.png"]
+        names = ["request.json", "input.png", "mesh.glb"]
         names.extend(f"{view}.png" for view in request.get("view_sha256", {}))
         for name in names:
             if (job / name).is_file():
@@ -114,6 +117,9 @@ def local_generation(job, request):
     if not request["image_sha256"]:
         copy_checked(runtime / "input.png", job / "input.png", generation["reference_bytes"],
                      generation["reference_sha256"], MAX_IMAGE)
+    if generation.get("foreground_sha256"):
+        copy_checked(runtime / "foreground.png", job / "foreground.png", generation["foreground_bytes"],
+                     generation["foreground_sha256"], MAX_IMAGE)
     copy_checked(runtime / "asset.glb", job / "raw.glb", generation["bytes"], generation["sha256"], MAX_ASSET)
 
 
@@ -130,13 +136,30 @@ def projection_photos(job, request):
     elif references and not explicit:
         entries = {view: (job / f"{view}.png", sha) for view, sha in references.items()}
     else:
-        generated = (read_json(job / "job.json").get("generation") or {}).get("reference_sha256")
-        expected = explicit or request.get("image_sha256") or generated
-        entries = {request["options"]["projection_view"]: (job / ("photo.png" if explicit else "input.png"), expected)}
+        generation = read_json(job / "job.json").get("generation") or {}
+        if explicit:
+            path, expected = job / "photo.png", explicit
+        elif request.get("original_photo_sha256"):
+            path, expected = job / "photo-original.png", request["original_photo_sha256"]
+        else:
+            path, expected = job / "input.png", request.get("image_sha256") or generation.get("reference_sha256")
+        entries = {request["options"]["projection_view"]: (path, expected)}
     for view, (path, checksum) in entries.items():
         if not path.is_file() or (checksum and digest(path) != checksum):
             raise ValueError(f"Projection photo for {view} is missing or has been modified.")
-    return {view: str(path) for view, (path, _) in entries.items()}
+    result = {view: str(path) for view, (path, _) in entries.items()}
+    if not (labeled or references or explicit) and (job / "foreground.png").is_file():
+        from PIL import Image
+        view = next(iter(result))
+        with Image.open(result[view]) as source, Image.open(job / "foreground.png") as foreground:
+            photo = source.convert("RGBA")
+            alpha = foreground.convert("RGBA").getchannel("A")
+            if photo.getchannel("A").getextrema() == (255, 255) and alpha.getextrema()[0] < 255:
+                photo.putalpha(alpha.resize(photo.size, Image.Resampling.LANCZOS))
+                target = job / "texture-reference.png"
+                photo.save(target)
+                result[view] = str(target)
+    return result
 
 
 def finalize(job, request):

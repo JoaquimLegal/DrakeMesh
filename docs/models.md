@@ -1,10 +1,10 @@
 # Choosing a model
 
-For a single image or prompt, DrakeMesh defaults to **TripoSG on a Colab T4**. This is a geometry-first choice based on the two dragon runs. Reconstruction quality varies with the subject. A single view leaves the back, thin parts and hidden surfaces up to the model.
+For a single image or prompt, DrakeMesh defaults to **TripoSG on a Colab T4**. The quality profile preserves the detailed shape and projects source color into a 4K UV map in Blender. Use clay appearance for geometry-only work. Reconstruction quality varies with the subject. A single view leaves the back, thin parts and hidden surfaces up to the model.
 
 | Goal | Selection | Result and license |
 | --- | --- | --- |
-| Detailed sculpture | `--profile quality` or `--engine triposg` | [TripoSG](https://huggingface.co/VAST-AI/TripoSG), MIT, untextured geometry at a 256³ extraction grid |
+| Detailed sculpture | `--profile quality` or `--engine triposg` | [TripoSG](https://huggingface.co/VAST-AI/TripoSG), MIT, geometry at a 256³ extraction grid. DrakeMesh applies photo color by default |
 | Project the original photo | `--appearance projected` | Keep TripoSG and bake registered photo pixels into UVs. [Photo guide](photo-texture.md) |
 | Color from one image | `--appearance textured` with default routing | [TripoSR](https://huggingface.co/stabilityai/TripoSR), MIT, vertex color baked to a 2048 px UV map in Blender |
 | Fast preview | `--profile draft` | TripoSR, up to roughly 5,000 triangles and vertex color |
@@ -32,7 +32,7 @@ A game profile multiplies its target by 1.5 for characters and 2 for environment
 
 ## Runtime choices
 
-The default requests a T4 on demand for uncached generation and releases it after download. A named `--session` stays under your control. Use `drakemesh runtime start --session studio`, `runtime probe --session studio` and `runtime stop --session studio`. For multiple inputs a batch shares one runtime. Use `--backend local` for a prepared CUDA host, or `--backend notebook` for manual transfer. Only TripoSR with one photo supports local CPU inference.
+The default requests a T4 on demand for uncached generation and releases it after download. [Google’s FAQ](https://research.google.com/colaboratory/faq.html#gpu-availability) describes variable availability for free resources and access to premium GPUs on paid plans. TPU runtimes are incompatible with the CUDA engines. A named `--session` stays under your control. Use `drakemesh runtime start --session studio`, `runtime probe --session studio` and `runtime stop --session studio`. For multiple inputs a batch shares one runtime. Use `--backend local` for a prepared CUDA host, or `--backend notebook` for manual transfer. Only TripoSR with one photo supports local CPU inference.
 
 The runtime checks FP16 and free memory. It reserves 768 MiB of headroom and caps PyTorch's allocator at 13,312 MiB. NVIDIA's T4 lacks native BF16. Estimates exclude queuing, first-time setup and local finishing. Model downloads and optional native extensions can dominate the first run.
 

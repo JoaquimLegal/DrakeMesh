@@ -2,6 +2,7 @@
 import json
 import math
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -311,6 +312,47 @@ def bake_vertex_color(obj, resolution, scene, output, index):
     return True
 
 
+def attach_surface_maps(objects, runtime, output, detail_size):
+    python, engine_python, engine_cli = runtime
+    import numpy as np
+
+    generated = []
+    for index, obj in enumerate(objects, 1):
+        result = subprocess.run(
+            [python, "-m", "colab3d.materials", str(output / f"projected-base-color-{index}.png"),
+             str(output), str(detail_size), f"surface-{index}", engine_python, engine_cli],
+            capture_output=True, text=True, timeout=520,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr[-1100:] or "Surface map generation failed.")
+        report = json.loads(result.stdout)
+        material = obj.data.materials[0]
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        target = next(node for node in nodes if node.type == "TEX_IMAGE")
+        image = bpy.data.images.load(report["files"]["normal"], check_existing=False)
+        image.colorspace_settings.name = "Non-Color"
+        # Save a packed generated copy with no local staging path.
+        pixels = np.empty(image.size[0] * image.size[1] * 4, dtype=np.float32)
+        image.pixels.foreach_get(pixels)
+        normal = bpy.data.images.new(f"Photo normal {index}", width=image.size[0], height=image.size[1])
+        normal.colorspace_settings.name = "Non-Color"
+        normal.pixels.foreach_set(pixels)
+        normal.filepath_raw = "//" + Path(report["files"]["normal"]).name
+        normal.pack()
+        bpy.data.images.remove(image)
+        texture = nodes.new("ShaderNodeTexImage")
+        texture.image = normal
+        links.new(target.inputs["Vector"].links[0].from_socket, texture.inputs["Vector"])
+        normal_node = nodes.new("ShaderNodeNormalMap")
+        normal_node.uv_map = target.inputs["Vector"].links[0].from_node.uv_map
+        normal_node.inputs["Strength"].default_value = 0.45
+        links.new(texture.outputs["Color"], normal_node.inputs["Color"])
+        links.new(normal_node.outputs["Normal"], nodes.get("Principled BSDF").inputs["Normal"])
+        report["files"] = {kind: Path(path).name for kind, path in report["files"].items()}
+        generated.append(report)
+    return generated
+
+
 def orthographic_renders(objects, output, views, scene):
     corners = [obj.matrix_world @ Vector(corner) for obj in objects for corner in obj.bound_box]
     low = Vector(tuple(min(corner[i] for corner in corners) for i in range(3)))
@@ -388,6 +430,7 @@ def main():
     before = mesh_stats(objects)
     textures = 0
     photo_report = None
+    surface_report = None
     appearance = options.get("appearance", "auto")
     transforms = options.get("transforms", {})
     transform = asset_transform(transforms)
@@ -422,8 +465,10 @@ def main():
         from projection import bake_photos
 
         photo_report = bake_photos(objects, request["photos"], options["texture_resolution"],
-                                  scene, output, activate, unwrap)
+                                  scene, output, activate, unwrap, options.get("texture_fallback", "mirror"))
         textures += len(objects)
+        if request.get("material_runtime"):
+            surface_report = attach_surface_maps(objects, request["material_runtime"], output, options["detail_size"])
         for obj in objects:
             if transforms:
                 local = obj.matrix_world.inverted_safe() @ transform @ obj.matrix_world
@@ -474,6 +519,8 @@ def main():
               "checks": quality_checks(after, texture_sizes, options["target_faces"], options["texture_resolution"])}
     if photo_report:
         report["photo_projection"] = photo_report
+    if surface_report:
+        report["surface_maps"] = surface_report
     (output / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 

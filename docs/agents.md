@@ -9,8 +9,9 @@ Give a coding agent this message with the repository link.
 Use Linux with Python 3.11 or later, Git and [uv](https://docs.astral.sh/uv/). On Windows use a Linux environment with its own executables. The queue uses POSIX locks. Install Blender locally for the finishing step. A Blender 5.3 background process was tested on Linux.
 
 ```sh
-uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.1'
+uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.5.0'
 uv tool install google-colab-cli
+drakemesh doctor
 drakemesh plan
 colab sessions
 ```
@@ -24,7 +25,7 @@ codex mcp add drakemesh -- drakemesh-mcp
 claude mcp add --transport stdio drakemesh -- drakemesh-mcp
 ```
 
-Use the command for your client. For an absolute executable path, run `drakemesh agent-config CLIENT`. It prints configuration only. Merge the returned server entry with existing settings. Make sure the agent can find the Colab CLI and Blender on its PATH.
+Use the command for your client. For an absolute executable path, run `drakemesh agent-config CLIENT`. It prints configuration. Add `--portable` to use uvx with a pinned release instead of a preinstalled server. Merge the returned server entry with existing settings. Make sure the agent can find the Colab CLI and Blender on its PATH.
 
 | CLIENT | Where to use the output |
 | --- | --- |
@@ -36,17 +37,20 @@ Use the command for your client. For an absolute executable path, run `drakemesh
 | opencode | Project `opencode.json` under `mcp` |
 | stdio | Generic MCP command and arguments |
 
-For skill-aware clients, install [skills/drakemesh](../skills/drakemesh/SKILL.md) in the client's skill directory. For a shell-only client use the CLI. Restart or reload clients that cache tools. Ask the agent to call `model_catalog` and `plan_asset`. Expect quality and TripoSG. The stdio server exposes 25 tools. Client formats are setup examples. Desktop clients and their permission prompts depend on version.
+For skill-aware clients, install [skills/drakemesh](../skills/drakemesh/SKILL.md) in the client's skill directory. For a shell-only client use the CLI. Restart or reload clients that cache tools. Ask the agent to call `model_catalog` and `plan_asset`. Expect quality, TripoSG and projected appearance at 4096 px. The stdio server exposes 27 tools. Client formats are setup examples. Desktop clients and their permission prompts depend on version.
 
 ## Project a photo onto a mesh
 
 For `submit_asset` or `revise_asset`, use `appearance="projected"` to use the generation reference. For `adopt_asset`, also send `photo_texture="/absolute/path.png"` and the corresponding `projection_view`. For multiple registered photos send `photo_textures={"front": "/path/front.png", "back": "/path/back.png"}`. Check `mesh_report` for coverage and inspect front and rear renders. See the [photo projection guide](photo-texture.md).
+
+Set `surface_maps="deepbump"` on a projected job for inferred normal and height. Use `generate_texture_maps` for a standalone base-color image. Use `texture_existing_mesh` for the optional CUDA route after checking its terms and the user's requested use. See the [texture model guide](texture-models.md).
 
 ## Workflow
 
 | Step | MCP | CLI |
 | --- | --- | --- |
 | Discover | model_catalog, list_assets, plan_asset | catalog --compact, library, plan |
+| Texture | generate_texture_maps, texture_existing_mesh | texture-maps, texture-mesh |
 | Runtime | runtime_info, colab_profiles | runtime list, runtime probe --session NAME, accounts list |
 | Generate | submit_asset, wait_asset, asset_status | submit, wait, status --compact |
 | Control | cancel_asset, recover_asset | cancel, recover |

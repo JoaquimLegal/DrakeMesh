@@ -135,6 +135,8 @@ class Colab:
         if not present["active"]:
             request = read_json(job / "request.json")
             names = ["request.json"]
+            if request.get("source_mesh_sha256"):
+                names.append("mesh.glb")
             if request.get("image_sha256"):
                 names.append("input.png")
             names.extend(f"{view}.png" for view in request.get("view_sha256", {}))

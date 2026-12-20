@@ -21,10 +21,12 @@ def plan_asset(profile: str = DEFAULT_PROFILE, engine: str = "auto", prompt_only
                accept_model_terms: bool = False, target_faces: int | None = None,
                texture_size: int | None = None, asset_kind: str = "prop", lods: list[float] | None = None,
                multiview: bool = False, collision: str = "none", appearance: str = "auto",
-               device: str = "cuda") -> dict:
+               device: str = "cuda", surface_maps: str = "none", detail_size: int = 1024,
+               texture_fallback: str = "mirror") -> dict:
     """Choose an engine and inspect footprint and estimated time without allocating compute."""
     return plan(profile, engine, prompt_only, accept_model_terms, target_faces, texture_size,
-                asset_kind, lods, multiview, collision, appearance, device)
+                asset_kind, lods, multiview, collision, appearance, device,
+                surface_maps=surface_maps, detail_size=detail_size, texture_fallback=texture_fallback)
 
 
 @server.tool()
@@ -45,7 +47,8 @@ def submit_asset(image: str | None = None, prompt: str | None = None, profile: s
                  appearance: str = "auto", editable: bool = True, material_image: str | None = None,
                  scale: list[float] | None = None, rotation: list[float] | None = None,
                  offset: list[float] | None = None, photo_texture: str | None = None,
-                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
+                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None,
+                 surface_maps: str = "none", detail_size: int = 1024, texture_fallback: str = "mirror") -> dict:
     """Queue asynchronously. Colab requests and releases a T4 by default unless a named session is supplied."""
     return jobs.submit(image=image, prompt=prompt, profile=profile, engine=engine, backend=backend, session=session,
                        allocate=allocate, accept_model_terms=accept_model_terms, target_faces=target_faces,
@@ -55,7 +58,8 @@ def submit_asset(image: str | None = None, prompt: str | None = None, profile: s
                        references=references, asset_kind=asset_kind, lods=lods, collision=collision, device=device,
                        appearance=appearance, editable=editable, material_image=material_image,
                        scale=scale, rotation=rotation, offset=offset, photo_texture=photo_texture,
-                       projection_view=projection_view, photo_textures=photo_textures)
+                       projection_view=projection_view, photo_textures=photo_textures,
+                       surface_maps=surface_maps, detail_size=detail_size, texture_fallback=texture_fallback)
 
 
 @server.tool()
@@ -66,14 +70,16 @@ def adopt_asset(path: str, profile: str = "balanced", target_faces: int | None =
                 material_image: str | None = None, scale: list[float] | None = None,
                 rotation: list[float] | None = None, offset: list[float] | None = None,
                 editable: bool = True, label: str = "", photo_texture: str | None = None,
-                projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
+                projection_view: str = "auto", photo_textures: dict[str, str] | None = None,
+                 surface_maps: str = "none", detail_size: int = 1024, texture_fallback: str = "mirror") -> dict:
     """Finish an existing local GLB through Blender without GPU generation."""
     return jobs.submit(existing_asset=path, profile=profile, target_faces=target_faces, texture_size=texture_size,
                        formats=formats or ("glb",), views=VIEWS if views == ["all"] else (views or ()),
                        open_blender=open_blender, asset_kind=asset_kind, lods=lods, collision=collision,
                        appearance=appearance, material_image=material_image, scale=scale, rotation=rotation,
                        offset=offset, editable=editable, label=label, photo_texture=photo_texture,
-                       projection_view=projection_view, photo_textures=photo_textures)
+                       projection_view=projection_view, photo_textures=photo_textures,
+                       surface_maps=surface_maps, detail_size=detail_size, texture_fallback=texture_fallback)
 
 
 @server.tool()
@@ -85,7 +91,8 @@ def revise_asset(job_id: str, variant: str = "raw", profile: str = "balanced",
                  views: list[str] | None = None, open_blender: bool = False, label: str = "",
                  editable: bool = True, asset_kind: str = "prop", lods: list[float] | None = None,
                  collision: str = "none", photo_texture: str | None = None,
-                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None) -> dict:
+                 projection_view: str = "auto", photo_textures: dict[str, str] | None = None,
+                 surface_maps: str = "none", detail_size: int = 1024, texture_fallback: str = "mirror") -> dict:
     """Create a separate editable Blender version from an existing job without recomputing inference."""
     return jobs.revise(
         job_id=job_id, variant=variant, profile=profile, appearance=appearance, material_image=material_image,
@@ -93,7 +100,31 @@ def revise_asset(job_id: str, variant: str = "raw", profile: str = "balanced",
         formats=formats or (), views=VIEWS if views == ["all"] else (("perspective",) if views is None else views),
         open_blender=open_blender, label=label, editable=editable, asset_kind=asset_kind, lods=lods, collision=collision,
         photo_texture=photo_texture, projection_view=projection_view, photo_textures=photo_textures,
+        surface_maps=surface_maps, detail_size=detail_size, texture_fallback=texture_fallback,
     )
+
+
+@server.tool()
+def texture_existing_mesh(path: str, image: str, accept_model_terms: bool = False,
+                          engine: str = "mv-adapter", texture_prompt: str = "", backend: str = "colab",
+                          session: str | None = None, appearance: str = "projected", projection_view: str = "front",
+                          texture_size: int = 2048, surface_maps: str = "none", detail_size: int = 1024,
+                          views: list[str] | None = None) -> dict:
+    """Queue MV-Adapter for a local GLB and photo. The default keeps source pixels over generated fill."""
+    return jobs.texture_mesh(
+        path, image, engine=engine, accept_model_terms=accept_model_terms, texture_prompt=texture_prompt,
+        backend=backend, session=session, appearance=appearance, projection_view=projection_view,
+        texture_size=texture_size, surface_maps=surface_maps, detail_size=detail_size,
+        views=VIEWS if views == ["all"] else views if views is not None else ("front", "back"),
+    )
+
+
+@server.tool()
+def generate_texture_maps(source: str, output: str, detail_size: int = 1024, upscale: int = 0) -> dict:
+    """Generate inferred normal and height maps locally with DeepBump. Can upscale base color."""
+    from .materials import generate
+
+    return generate(source, output, detail_size, upscale)
 
 
 @server.tool()
@@ -189,6 +220,9 @@ class BatchItem(TypedDict, total=False):
     photo_texture: str
     projection_view: str
     photo_textures: dict[str, str]
+    surface_maps: str
+    detail_size: int
+    texture_fallback: str
     scale: list[float]
     rotation: list[float]
     offset: list[float]

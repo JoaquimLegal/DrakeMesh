@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -21,9 +22,14 @@ def finish(raw, destination, options, formats, views, material=None, photos=None
         return None
     destination.mkdir(exist_ok=True)
     request = destination / "blender-request.json"
+    material_runtime = None
+    if options.get("surface_maps") == "deepbump":
+        from .materials import prepare
+        engine_python, engine_cli = prepare()
+        material_runtime = [sys.executable, str(engine_python), str(engine_cli)]
     write_json(request, {"input": str(raw), "destination": str(destination), "options": options,
                          "formats": formats, "views": views, "material": str(material) if material else None,
-                         "photos": photos})
+                         "photos": photos, "material_runtime": material_runtime})
     run_worker(binary, request)
     report = read_json(destination / "report.json")
     verify_glb(destination / "asset.glb")

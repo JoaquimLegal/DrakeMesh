@@ -17,7 +17,7 @@ from .transport import Colab, ColabError, resolve_allocation
 
 MAX_ITEMS = 100
 ITEM_OPTIONS = set(inspect.signature(jobs.submit).parameters) - {
-    "account", "backend", "session", "allocate", "start", "batch_id", "parent_job",
+    "account", "backend", "session", "allocate", "start", "batch_id", "parent_job", "texture_engine", "texture_prompt",
 }
 TERMINAL = {"completed", "completed_with_errors", "cancelled", "failed"}
 
@@ -98,8 +98,6 @@ def plan(items, defaults=None, backend="colab", session=None, account=None, allo
             raise ValueError("Each item requires exactly one input.")
         if item.get("device") == "cpu" and (backend != "local" or not item.get("image")):
             raise ValueError("CPU mode requires the local backend and one image.")
-        jobs.validate_projection(item.get("appearance", "auto"), asset, item.get("photo_texture"),
-                                 item.get("projection_view", "auto"), item.get("photo_textures"))
         result = plan_asset(
             profile=item.get("profile", DEFAULT_PROFILE), engine=item.get("engine", "auto"),
             prompt_only=bool(item.get("prompt") and not (item.get("image") or item.get("references"))),
@@ -109,7 +107,11 @@ def plan(items, defaults=None, backend="colab", session=None, account=None, allo
             multiview=bool(item.get("references")), collision=item.get("collision", "none"),
             appearance=item.get("appearance", "auto"), device=item.get("device", "cuda"),
             existing_asset=bool(asset), material_image=item.get("material_image"),
+            surface_maps=item.get("surface_maps", "none"), detail_size=item.get("detail_size", 1024),
+            texture_fallback=item.get("texture_fallback", "mirror"),
         )
+        jobs.validate_projection(result["appearance"], asset, item.get("photo_texture"),
+                                 item.get("projection_view", "auto"), item.get("photo_textures"))
         selected.append({"engine": "existing-glb" if asset else result["engine"]["id"],
                          "warm_gpu_seconds": [0, 0] if asset else (result["estimate"]["warm_gpu_seconds"] or [0, 0]),
                          "options": result["options"]})
@@ -221,8 +223,9 @@ for job_id in ids:
             time.sleep(5)
         if result['status'] == 'completed':
             with zipfile.ZipFile(result_root / (job_id + '-result.zip'), 'w', zipfile.ZIP_DEFLATED) as archive:
-                for name in ('asset.glb', 'input.png', 'remote.json'):
-                    archive.write(job / name, name)
+                for name in ('asset.glb', 'input.png', 'remote.json', 'foreground.png'):
+                    if (job / name).is_file():
+                        archive.write(job / name, name)
         else:
             failures[job_id] = result.get('error') or result['status']
     except KeyboardInterrupt:

@@ -25,7 +25,14 @@ def generation_options(parser, engine=True):
     parser.add_argument("--collision", choices=("none", "convex"), default="none")
 
 
+def surface_options(parser):
+    parser.add_argument("--surface-maps", choices=("none", "deepbump"), default="none")
+    parser.add_argument("--detail-size", type=int, default=1024, choices=(256, 512, 1024, 2048))
+    parser.add_argument("--texture-fallback", choices=("mirror", "existing"), default="mirror")
+
+
 def output_options(parser):
+    surface_options(parser)
     parser.add_argument("--format", dest="formats", action="append", choices=FORMATS, default=[])
     parser.add_argument("--view", dest="views", action="append", choices=(*VIEWS, "all"), default=[])
     parser.add_argument("--open-blender", action="store_true")
@@ -44,11 +51,42 @@ def output_options(parser):
 def parser():
     app = argparse.ArgumentParser(prog="drakemesh")
     sub = app.add_subparsers(dest="command", required=True)
-    sub.add_parser("agent-config").add_argument("client", choices=(
+    clients = sub.add_parser("agent-config")
+    clients.add_argument("client", choices=(
         "codex", "claude-code", "claude-desktop", "cursor", "gemini", "vscode", "opencode", "stdio"))
+    clients.add_argument("--portable", action="store_true", help="Use a pinned GitHub release with uvx.")
+    sub.add_parser("doctor", help="Check installed binaries without logging in or asking Colab for a GPU.")
+    paint = sub.add_parser("texture-mesh", help="Use an optional CUDA model to color an existing GLB.")
+    paint.add_argument("path")
+    paint.add_argument("--image", required=True)
+    paint.add_argument("--engine", choices=("mv-adapter",), default="mv-adapter")
+    paint.add_argument("--texture-prompt", default="")
+    paint.add_argument("--accept-model-terms", action="store_true")
+    paint.add_argument("--backend", choices=("colab", "local"), default="colab")
+    paint.add_argument("--session")
+    paint.add_argument("--account")
+    paint.add_argument("--appearance", choices=("projected", "original"), default="projected")
+    paint.add_argument("--projection-view", choices=PROJECTION_VIEWS, default="front")
+    paint.add_argument("--texture-size", type=int, default=2048)
+    paint.add_argument("--surface-maps", choices=("none", "deepbump"), default="none")
+    paint.add_argument("--detail-size", type=int, default=1024)
+    paint.add_argument("--target-faces", type=int, default=0)
+    paint.add_argument("--format", dest="formats", action="append", choices=FORMATS, default=[])
+    paint.add_argument("--view", dest="views", action="append", choices=(*VIEWS, "all"), default=[])
+    paint.add_argument("--seed", type=int, default=42)
+    paint.add_argument("--time-limit", type=int, default=2400)
+    paint.add_argument("--label", default="")
+    paint.add_argument("--open-blender", action="store_true")
+    paint.add_argument("--no-editable", dest="editable", action="store_false")
+    maps = sub.add_parser("texture-maps", help="Generate normal and height maps from a color image.")
+    maps.add_argument("source")
+    maps.add_argument("--output", required=True)
+    maps.add_argument("--detail-size", type=int, default=1024, choices=(256, 512, 1024, 2048))
+    maps.add_argument("--upscale", type=int, default=0, choices=(0, 2, 4))
     sub.add_parser("catalog").add_argument("--compact", action="store_true")
     choose = sub.add_parser("plan")
     generation_options(choose)
+    surface_options(choose)
     choose.add_argument("--appearance", choices=APPEARANCES, default="auto")
     choose.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     choose.add_argument("--prompt-only", action="store_true")
@@ -160,9 +198,18 @@ def runtime(action, session, account=None):
 
 
 def dispatch(command, args):
+    if command == "texture-mesh":
+        args["views"] = VIEWS if "all" in args["views"] else args["views"] or ("front", "back")
+        return jobs.texture_mesh(**args)
+    if command == "texture-maps":
+        from .materials import generate
+        return generate(**args)
     if command == "agent-config":
         from .clients import configuration
-        return configuration(args["client"])
+        return configuration(**args)
+    if command == "doctor":
+        from .clients import doctor
+        return doctor()
     if command == "accounts":
         action = args.pop("account_action")
         return accounts.list_profiles() if action == "list" else accounts.add(**args)

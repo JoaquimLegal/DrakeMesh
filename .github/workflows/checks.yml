@@ -15,5 +15,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install '.[mcp]'
       - run: python -m unittest discover -s tests
+      - run: drakemesh doctor
       - run: drakemesh plan
+      - run: drakemesh plan --appearance projected --surface-maps deepbump --detail-size 512
+      - run: drakemesh agent-config stdio --portable
       - run: drakemesh batch plan examples/dragon/benchmark-notebook.json

@@ -19,6 +19,7 @@ from . import blender
 from .catalog import DEFAULT_PROFILE, FORMATS, PROJECTION_VIEWS, REFERENCE_VIEWS, VIEWS, plan
 from .common import digest, read_json, verify_glb, write_json
 from .transport import resolve_allocation, runner_bundle
+from .engines import get_engine
 
 JOB_ID = re.compile(r"[0-9a-f]{32}")
 END = {"completed", "failed", "cancelled"}
@@ -134,7 +135,9 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
            reuse=True, existing_asset=None, account=None, references=None, asset_kind="prop", lods=None, collision="none",
            start=True, batch_id=None, device="cuda", appearance="auto", editable=True,
            material_image=None, scale=None, rotation=None, offset=None, parent_job=None,
-           photo_texture=None, projection_view="auto", photo_textures=None):
+           photo_texture=None, projection_view="auto", photo_textures=None, surface_maps="none", detail_size=1024,
+           texture_fallback="mirror", texture_engine=None, texture_prompt=""):
+    texturing = bool(texture_engine)
     prompt = (prompt or "").strip()
     if references and (image or existing_asset or "front" not in references
                        or not 2 <= len(references) <= 4 or set(references) - set(REFERENCE_VIEWS)):
@@ -145,7 +148,17 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
         raise ValueError("Choose a prompt or image input. Use label to name an image job.")
     if len(prompt) > 2000 or len(label) > 160:
         raise ValueError("Maximum length is 2000 characters for prompts and 160 for labels.")
-    if existing_asset:
+    if texturing:
+        descriptor = get_engine(texture_engine)
+        if descriptor.input_kind != "mesh_photo" or not existing_asset or not image or references or prompt:
+            raise ValueError("Mesh texturing requires one existing GLB and one reference image.")
+        if backend not in ("colab", "local") or device != "cuda":
+            raise ValueError("Mesh texturing requires a CUDA Colab or local backend.")
+        if not accept_model_terms:
+            raise ValueError(f"Confirm acceptance of the weight and dependency terms for {descriptor.label}.")
+        if len(texture_prompt) > 500:
+            raise ValueError("Texture prompts are limited to 500 characters.")
+    elif existing_asset:
         if image or prompt or references:
             raise ValueError("Use a GLB by itself when adopting an asset.")
         backend = "asset"
@@ -159,7 +172,6 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
     if backend == "colab":
         from .transport import Colab
         Colab(session, account)
-    validate_projection(appearance, existing_asset, photo_texture, projection_view, photo_textures)
     photo_textures = photo_textures or {}
     if material_image and appearance not in ("auto", "textured"):
         raise ValueError("Choose auto or textured when supplying a texture.")
@@ -176,8 +188,14 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
         raise ValueError("CPU mode requires the local backend and one image.")
     routing = plan(profile, engine, bool(prompt and not (image or references)), accept_model_terms,
                    target_faces, texture_size, asset_kind, lods, bool(references), collision,
-                   appearance, device, bool(existing_asset), material_image)
-    selected = routing["engine"]["id"] if not existing_asset else "existing-glb"
+                   appearance, device, bool(existing_asset), material_image, surface_maps, detail_size, texture_fallback)
+    appearance = routing["appearance"]
+    validate_projection(appearance, existing_asset and not texturing, photo_texture, projection_view, photo_textures)
+    selected = routing["engine"]["id"]
+    if existing_asset:
+        selected = texture_engine if texturing else "existing-glb"
+    if texturing:
+        routing["estimate"]["warm_gpu_seconds"] = list(descriptor.warm_seconds)
     options = routing["options"]
     options["generated"] = not existing_asset
     options["appearance"] = appearance
@@ -203,17 +221,26 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
                 view_hashes[view] = digest(normalized)
             shutil.copyfile(work / "front.png", work / "input.png")
             checksum = digest(work / "input.png")
+        mesh_checksum = None
         if existing_asset:
             source = Path(existing_asset).expanduser().resolve()
             if source.stat().st_size > MAX_ASSET:
                 raise ValueError("GLB exceeds 512 MiB.")
             verify_glb(source)
-            shutil.copyfile(source, work / "raw.glb")
-            checksum = digest(work / "raw.glb")
+            target = work / ("mesh.glb" if texturing else "raw.glb")
+            shutil.copyfile(source, target)
+            if texturing:
+                mesh_checksum = digest(target)
+            else:
+                checksum = digest(target)
         material_hash = None
         if material_image:
             normalize_image(Path(material_image).expanduser().resolve(), work / "material.png", max_side=4096)
             material_hash = digest(work / "material.png")
+        original_photo_hash = None
+        if image and appearance == "projected" and not (photo_texture or photo_textures):
+            normalize_image(Path(image).expanduser().resolve(), work / "photo-original.png", max_side=4096)
+            original_photo_hash = digest(work / "photo-original.png")
         photo_hash = None
         if photo_texture:
             normalize_image(Path(photo_texture).expanduser().resolve(), work / "photo.png", max_side=4096)
@@ -226,20 +253,21 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
         bundle = runner_bundle()
         request = {"engine": selected, "profile": profile, "seed": seed, "precision": "fp32" if device == "cpu" else "fp16", "device": device,
                    "image_sha256": checksum if image or references else None, "prompt": prompt,
-                   "view_sha256": view_hashes,
+                   "view_sha256": view_hashes, "source_mesh_sha256": mesh_checksum, "texture_prompt": texture_prompt,
                    "options": options, "time_limit": time_limit,
                    "formats": list(dict.fromkeys(["glb", *(["blend"] if editable else []), *formats])),
                    "views": list(dict.fromkeys(views)),
                    "backend": backend, "session": session or (f"colab3d-{job_id[:12]}" if allocate else None),
                    "allocate": allocate, "open_blender": open_blender, "account": account,
-                   "batch_id": batch_id, "material_sha256": material_hash, "projection_sha256": photo_hash, "projection_view_sha256": projection_hashes, "parent_job": parent_job}
+                   "batch_id": batch_id, "material_sha256": material_hash, "projection_sha256": photo_hash, "projection_view_sha256": projection_hashes,
+                   "original_photo_sha256": original_photo_hash, "parent_job": parent_job}
         worker_version = [digest(Path(blender.__file__).with_name(name))
-                          for name in ("blender_worker.py", "projection.py")]
+                          for name in ("blender_worker.py", "projection.py", "materials.py")]
         key = hashlib.sha256(json.dumps([hashlib.sha256(bundle).hexdigest(), worker_version, selected, profile,
-                                         checksum, view_hashes, prompt if not (image or references) else "", seed, device, routing["options"], request["formats"],
-                                         request["views"], open_blender, backend == "asset", material_hash, photo_hash, projection_hashes, parent_job],
+                                         checksum, view_hashes, mesh_checksum, texture_prompt, prompt if not (image or references) else "", seed, device, routing["options"], request["formats"],
+                                         request["views"], open_blender, backend == "asset", material_hash, photo_hash, projection_hashes, original_photo_hash, parent_job],
                                         sort_keys=True).encode()).hexdigest()
-        can_reuse = reuse and backend != "notebook" and not existing_asset
+        can_reuse = reuse and backend != "notebook" and backend != "asset"
         raw_options = {"surface_resolution": routing["options"]["surface_resolution"]}
         if selected == "stable-fast-3d":
             raw_options["texture_resolution"] = routing["options"]["texture_resolution"]
@@ -247,7 +275,7 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
         if routing["engine"]["module"].split(".")[:2] != ["colab3d", "engines"]:
             raw_options = routing["options"]
         raw_key = hashlib.sha256(json.dumps([
-            hashlib.sha256(bundle).hexdigest(), selected, checksum, view_hashes,
+            hashlib.sha256(bundle).hexdigest(), selected, checksum, view_hashes, mesh_checksum, texture_prompt,
             prompt if not (image or references) else "", seed, device, raw_options,
         ], sort_keys=True).encode()).hexdigest()
         reused_raw = None
@@ -274,6 +302,10 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
                         shutil.copyfile(path, work / "raw.glb")
                         if not checksum:
                             shutil.copyfile(reference, work / "input.png")
+                        foreground = candidate / "foreground.png"
+                        expected = previous.get("generation", {}).get("foreground_sha256")
+                        if expected and foreground.is_file() and digest(foreground) == expected:
+                            shutil.copyfile(foreground, work / "foreground.png")
                         reused_raw = previous["id"]
                         break
         write_json(work / "request.json", request)
@@ -287,7 +319,7 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
                    "created": now, "updated": now, "stage_started": now,
                    "estimate": ({"compute": "CPU", "warm_gpu_seconds": None}
                                 if device == "cpu" else routing["estimate"])
-                               if not (existing_asset or reused_raw) else None,
+                               if backend != "asset" and not reused_raw else None,
                    "cache_key": key, "raw_cache_key": raw_key, "reused_raw_from": reused_raw}
         write_json(work / "job.json", current)
         work.rename(job)
@@ -297,6 +329,24 @@ def submit(image=None, prompt=None, profile=DEFAULT_PROFILE, engine="auto", back
     if start and backend != "notebook":
         spawn(job)
     return status(job_id)
+
+
+def texture_mesh(path, image, engine="mv-adapter", texture_prompt="", backend="colab", session=None,
+                 accept_model_terms=False, appearance="projected", projection_view="front",
+                 texture_size=2048, surface_maps="none", detail_size=1024, formats=("glb",),
+                 views=("front", "back"), seed=42, time_limit=2400, label="", open_blender=False,
+                 editable=True, target_faces=0, account=None):
+    """Texture an existing mesh and use generated colors under the real photo."""
+    if appearance not in ("projected", "original"):
+        raise ValueError("Choose projected or original appearance for a retextured GLB.")
+    return submit(existing_asset=path, image=image, texture_engine=engine, texture_prompt=texture_prompt,
+                  backend=backend, session=session, accept_model_terms=accept_model_terms,
+                  appearance=appearance, texture_fallback="existing" if appearance == "projected" else "mirror",
+                  texture_size=texture_size if appearance == "projected" else None,
+                  projection_view=projection_view if appearance == "projected" else "auto",
+                  surface_maps=surface_maps, detail_size=detail_size, formats=formats, views=views, seed=seed,
+                  time_limit=time_limit, label=label, open_blender=open_blender, editable=editable,
+                  target_faces=target_faces, account=account)
 
 
 def spawn(job):
@@ -428,7 +478,7 @@ def mesh_info(job_id, compact=False):
     if not result:
         raise ValueError("The report requires a Blender finishing pass.")
     if compact:
-        keys = ("triangles_in", "triangles_out", "requested_triangles", "textures", "lods", "collision", "checks", "photo_projection")
+        keys = ("triangles_in", "triangles_out", "requested_triangles", "textures", "lods", "collision", "checks", "photo_projection", "surface_maps")
         data = {key: result[key] for key in keys if key in result}
         if "after" in result:
             fields = ("objects", "vertices", "edges", "polygons", "materials", "objects_with_uv",
@@ -441,7 +491,8 @@ def mesh_info(job_id, compact=False):
 def revise(job_id, variant="raw", profile="balanced", target_faces=None, texture_size=None,
            appearance="auto", material_image=None, scale=None, rotation=None, offset=None,
            formats=(), views=("perspective",), open_blender=False, label="", editable=True,
-           asset_kind="prop", lods=None, collision="none", photo_texture=None, projection_view="auto", photo_textures=None):
+           asset_kind="prop", lods=None, collision="none", photo_texture=None, projection_view="auto", photo_textures=None, surface_maps="none", detail_size=1024,
+           texture_fallback="mirror"):
     original = artifact(job_id, variant)
     if appearance == "projected":
         parent = directory(job_id)
@@ -453,7 +504,7 @@ def revise(job_id, variant="raw", profile="balanced", target_faces=None, texture
             elif request.get("view_sha256") and not (parent / "photo.png").is_file():
                 photo_textures = {view: str(parent / f"{view}.png") for view in request["view_sha256"]}
         if not photo_texture and not photo_textures:
-            photo_texture = next((str(parent / name) for name in ("photo.png", "input.png")
+            photo_texture = next((str(parent / name) for name in ("photo.png", "texture-reference.png", "photo-original.png", "input.png")
                                   if (parent / name).is_file()), None)
         if projection_view == "auto":
             projection_view = request["options"].get("projection_view") or (
@@ -465,6 +516,7 @@ def revise(job_id, variant="raw", profile="balanced", target_faces=None, texture
         label=label or f"{status(job_id)['label'][:147]} · revision", editable=editable,
         asset_kind=asset_kind, lods=lods, collision=collision,
         photo_texture=photo_texture, projection_view=projection_view, photo_textures=photo_textures,
+        surface_maps=surface_maps, detail_size=detail_size, texture_fallback=texture_fallback,
     )
 
 

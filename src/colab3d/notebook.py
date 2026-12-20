@@ -12,6 +12,7 @@ from .common import digest, read_json, verify_glb, write_json
 from .jobs import MAX_ASSET, MAX_IMAGE, directory, locked, spawn, status, update
 
 REMOTE_FILES = {"asset.glb": MAX_ASSET, "input.png": MAX_IMAGE, "remote.json": 128 * 1024}
+OPTIONAL_FILES = {"foreground.png": MAX_IMAGE}
 
 
 def notebook_file(path, intro, *codes):
@@ -84,8 +85,9 @@ except KeyboardInterrupt:
 assert result['status'] == 'completed', result
 output = root / {f"{job.name}-result.zip"!r}
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-    for name in ('asset.glb', 'input.png', 'remote.json'):
-        archive.write(job / name, name)
+    for name in ('asset.glb', 'input.png', 'remote.json', 'foreground.png'):
+        if (job / name).is_file():
+            archive.write(job / name, name)
 files.download(str(output))
 """
     intro = ("# DrakeMesh\n\nSelect a GPU runtime in Colab. "
@@ -102,13 +104,16 @@ def collect(job_id, source):
         if status(job_id)["status"] != "waiting_notebook":
             raise ValueError("Job must be waiting for notebook results.")
         source = Path(source).expanduser().resolve()
-        if source.stat().st_size > MAX_ASSET + MAX_IMAGE + 128 * 1024:
+        if source.stat().st_size > MAX_ASSET + 2 * MAX_IMAGE + 128 * 1024:
             raise ValueError("Result file too large.")
         with zipfile.ZipFile(source) as archive, tempfile.TemporaryDirectory(dir=job) as tmp:
             work = Path(tmp)
-            if len(archive.infolist()) != len(REMOTE_FILES) or set(archive.namelist()) != set(REMOTE_FILES):
+            names = set(archive.namelist())
+            limits = {**REMOTE_FILES, **OPTIONAL_FILES}
+            if len(archive.infolist()) != len(names) or not REMOTE_FILES.keys() <= names <= limits.keys():
                 raise ValueError("Unexpected files in result.")
-            for name, limit in REMOTE_FILES.items():
+            for name in names:
+                limit = limits[name]
                 info = archive.getinfo(name)
                 if not 0 < info.file_size <= limit:
                     raise ValueError("Result exceeds size limit.")
@@ -121,7 +126,14 @@ def collect(job_id, source):
                     or digest(work / "input.png") != remote.get("reference_sha256")
                     or (request["image_sha256"] and digest(work / "input.png") != request["image_sha256"])):
                 raise ValueError("Result does not match this job or contains modified files.")
+            foreground = work / "foreground.png"
+            foreground_hash = remote.get("foreground_sha256")
+            if (foreground_hash or foreground.is_file()) and (
+                    not foreground.is_file() or digest(foreground) != foreground_hash):
+                raise ValueError("Foreground mask does not match the notebook result.")
             verify_glb(work / "asset.glb")
+            if foreground_hash:
+                os.replace(foreground, job / "foreground.png")
             os.replace(work / "asset.glb", job / "raw.glb")
             os.replace(work / "input.png", job / "input.png")
             update(job, status="queued", stage="collected", generation=remote)

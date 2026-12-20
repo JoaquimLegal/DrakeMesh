@@ -5,6 +5,9 @@
 <title>DrakeMesh — From image to editable 3D</title>
 <meta name="description" content="Turn a photo or prompt into an editable Blender asset with open models, a Colab T4 and your coding agent. Inspect and download the Ruby Drake demo.">
 <meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://joaquimlegal.github.io/DrakeMesh/">
+<meta property="og:description" content="Generate or texture editable Blender assets from photos using the DrakeMesh CLI and MCP server.">
 <meta property="og:title" content="DrakeMesh • Agent-driven 3D generation">
 <meta property="og:image" content="https://joaquimlegal.github.io/DrakeMesh/assets/studio.png">
 <link rel="icon" href="assets/mark.svg"><link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
@@ -12,6 +15,20 @@
 <link rel="canonical" href="https://joaquimlegal.github.io/DrakeMesh/">
 <link rel="sitemap" type="application/xml" title="Sitemap" href="sitemap.xml">
 <link rel="alternate" type="text/plain" title="LLMs.txt" href="llms.txt">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "DrakeMesh",
+  "description": "Open-source CLI and MCP server for image-to-3D, photo projection, texture generation and Blender finishing.",
+  "url": "https://joaquimlegal.github.io/DrakeMesh/",
+  "downloadUrl": "https://github.com/JoaquimLegal/DrakeMesh/releases",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "0.5.0",
+  "license": "https://github.com/JoaquimLegal/DrakeMesh/blob/main/LICENSE"
+}
+</script>
 </head>
 <body>
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,7 +55,7 @@
 <button aria-label="Input image" aria-pressed="true"></button><button aria-label="TripoSG geometry" aria-pressed="false"></button><button aria-label="Projected photo" aria-pressed="false"></button><button aria-label="Blender studio render" aria-pressed="false"></button></div></figcaption>
 </figure>
 </section>
-<div class="rail"><span>Colab T4</span><span>Blender</span><span>Python CLI</span><span>25 MCP tools</span><span>MIT license</span></div>
+<div class="rail"><span>Colab T4</span><span>Blender</span><span>Python CLI</span><span>27 MCP tools</span><span>MIT license</span></div>
 <section id="demo" class="split block">
 <div class="viewer"><img src="assets/clay.png" loading="lazy" alt="Raw shape of the TripoSG dragon" id="poster">
 <canvas hidden id="mesh" tabindex="0" aria-label="Ruby Drake 3D viewer. Drag or use the arrow keys to rotate."></canvas>
@@ -50,9 +67,9 @@
 <div class="downloads"><a href="assets/ruby-drake.glb" download><svg><use href="#download"/></svg> Sculpture</a><a href="assets/ruby-game.glb" download><svg><use href="#download"/></svg> TripoSR color</a><a href="assets/ruby-projected.glb" download><svg><use href="#download"/></svg> Photo projection</a><a href="assets/ruby-low.glb" download><svg><use href="#download"/></svg> Low poly</a></div>
 </div></section>
 <section class="block split" id="photo-texture">
-<div><p class="eyebrow"><span></span> Photo texture</p><h2>Keep the original color.</h2><p>Project the source image onto the generated shape and bake it into an editable UV atlas. Additional views add real color where the first view is hidden.</p>
-<a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.4.1">Download the 4K Blender scene <svg><use href="#out"/></svg></a></div>
-<div class="viewer"><img src="assets/projected.png" loading="lazy" alt="Baked photo colors on Ruby Drake's TripoSG geometry"></div>
+<div><p class="eyebrow"><span></span> Photo texture</p><h2>Keep the original color.</h2><p>The quality profile aligns the photo to the mesh and bakes a 4K editable UV atlas. Additional views add real color where the first view is hidden. Use DeepBump to derive a normal map locally.</p>
+<a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/texture-models.md">Compare texture models <svg><use href="#out"/></svg></a></div>
+<div class="viewer"><img src="assets/aligned-preview.png" loading="lazy" alt="Actual Blender render with the automatic photo alignment"></div>
 </section>
 <section id="models" class="block">
 <p class="eyebrow"><span></span> Model selection</p><h2>Pick the right mesh.</h2>
@@ -65,7 +82,7 @@
 <a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/models.md">Compare engines and licenses <svg><use href="#out"/></svg></a></section>
 <section class="block split" id="install"><div><p class="eyebrow"><span></span> Quick start</p><h2>Make your first asset.</h2><p>Use Linux, Python 3.11+, Git and uv. Install Blender for local finishing. Sign in to Colab on your machine. T4 availability depends on your account and capacity.</p></div>
 <div class="terminal"><div class="bar">Terminal<button class="copy" aria-label="Copy install commands"><svg><use href="#copy"/></svg></button></div>
-<pre><code>uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.4.1'
+<pre><code>uv tool install 'drakemesh[mcp] @ git+https://github.com/JoaquimLegal/DrakeMesh.git@v0.5.0'
 uv tool install google-colab-cli
 colab sessions
 drakemesh plan</code></pre>
@@ -74,5 +91,5 @@ drakemesh plan</code></pre>
 <section class="block split" id="agents"><div><p class="eyebrow"><span></span> For agents</p><h2>Bring your own agent.</h2><p>Connect via MCP or use the JSON CLI. The agent can track a batch, inspect the views and revise an asset without another GPU run.</p><a class="more" href="https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/agents.md">Agent setup guide <svg><use href="#out"/></svg></a></div>
 <div class="terminal"><div class="bar"><label for="client">Client</label><select id="client"><option value="codex">Codex</option><option value="claude-code">Claude Code</option><option value="claude-desktop">Claude Desktop</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="vscode">VS Code</option><option value="opencode">OpenCode</option><option value="stdio">Other stdio</option></select><button class="copy" aria-label="Copy client command"><svg><use href="#copy"/></svg></button></div>
 <pre><code id="client-code">drakemesh agent-config codex</code></pre><p>Run this to print a configuration. Review it before adding the server to your client.</p></div></section>
-</main><footer class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" alt="" width="31" height="31">DrakeMesh</a><a href="https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.4.1">v0.4.1</a><a href="https://github.com/JoaquimLegal/DrakeMesh">GitHub <svg><use href="#out"/></svg></a></footer>
+</main><footer class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" alt="" width="31" height="31">DrakeMesh</a><a href="https://github.com/JoaquimLegal/DrakeMesh/releases/tag/v0.5.0">v0.5.0</a><a href="https://github.com/JoaquimLegal/DrakeMesh">GitHub <svg><use href="#out"/></svg></a></footer>
 </body></html>

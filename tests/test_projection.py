@@ -37,6 +37,25 @@ class ProjectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "modified"):
                 worker.projection_photos(job, request)
 
+    def test_projected_job_keeps_high_resolution_colors_under_inferred_alpha(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"COLAB3D_STATE": folder}):
+            image = Path(folder) / "input.png"
+            Image.new("RGB", (1600, 18), (190, 80, 64)).save(image)
+            state = jobs.submit(image=str(image), start=False)
+            job = jobs.directory(state["id"])
+            request = read_json(job / "request.json")
+            self.assertEqual(request["options"]["appearance"], "projected")
+            self.assertEqual(request["options"]["texture_resolution"], 4096)
+            self.assertTrue(request["allocate"])
+            foreground = Image.new("RGBA", (800, 9), (15, 22, 73, 255))
+            foreground.paste((20, 20, 20, 0), (0, 0, 200, 9))
+            foreground.save(job / "foreground.png")
+            path = worker.projection_photos(job, request)["front"]
+            with Image.open(path) as reference:
+                self.assertEqual(reference.size, (1600, 18))
+                self.assertEqual(reference.getpixel((0, 0)), (190, 80, 64, 0))
+                self.assertEqual(reference.getpixel((1599, 17)), (190, 80, 64, 255))
+
     def test_adopt_needs_an_input_photo(self):
         with self.assertRaisesRegex(ValueError, "projection photo"):
             jobs.submit(existing_asset="placeholder.glb", appearance="projected", start=False)

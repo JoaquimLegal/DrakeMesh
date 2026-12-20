@@ -24,7 +24,8 @@ class QualityTests(unittest.TestCase):
         color = plan(appearance="textured")
         self.assertEqual(color["engine"]["id"], "triposr")
         self.assertEqual(color["options"]["texture_resolution"], 2048)
-        self.assertEqual(plan()["options"]["texture_resolution"], 0)
+        self.assertEqual(plan()["options"]["texture_resolution"], 4096)
+        self.assertEqual(plan()["appearance"], "projected")
         self.assertEqual(batch.plan([{"image": "a.png"}, {"prompt": "b"}])["engines"], {"triposg": 2})
         with self.assertRaises(ValueError):
             plan(engine="triposg", appearance="textured")

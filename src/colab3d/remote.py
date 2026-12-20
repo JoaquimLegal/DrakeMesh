@@ -125,6 +125,10 @@ def run(job, lock_fd):
             for view, sha in request.get("view_sha256", {}).items():
                 if view not in ("front", "back", "left", "right") or digest(job / f"{view}.png") != sha:
                     raise ValueError("Invalid or altered multiview reference.")
+            if request.get("source_mesh_sha256"):
+                if digest(job / "mesh.glb") != request["source_mesh_sha256"]:
+                    raise ValueError("Source mesh SHA-256 mismatch.")
+                verify_glb(job / "mesh.glb")
             if request["image_sha256"]:
                 if digest(job / "input.png") != request["image_sha256"]:
                     raise ValueError("Input image SHA-256 mismatch.")
@@ -143,11 +147,15 @@ def run(job, lock_fd):
                            check=True, timeout=limit, pass_fds=(lock_fd, gpu_lock.fileno()))
             asset = job / "asset.glb"
             image = job / "input.png"
+            extras = {}
+            foreground = job / "foreground.png"
+            if foreground.is_file():
+                extras = {"foreground_sha256": digest(foreground), "foreground_bytes": foreground.stat().st_size}
             update(job, status="completed", stage="ready", sha256=digest(asset), bytes=asset.stat().st_size,
                    request_sha256=digest(job / "request.json"),
                    reference_sha256=digest(image), reference_bytes=image.stat().st_size,
                    metrics=read_json(job / "metrics.json"),
-                   duration_seconds=round(time.time() - read_json(job / "remote.json")["started"], 2))
+                   duration_seconds=round(time.time() - read_json(job / "remote.json")["started"], 2), **extras)
         except Exception as exc:
             error = str(exc)
             if isinstance(exc, BlockingIOError):

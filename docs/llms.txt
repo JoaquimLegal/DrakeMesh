@@ -6,12 +6,13 @@
 
 - **Zero Local GPU Required:** Offloads heavy 3D geometry reconstruction to a Google Colab T4 runtime via CLI/MCP and automatically downloads the result.
 - **Blender-Native Post-Processing:** Automates mesh cleanup, target face decimation, UV texture baking, LOD (Level of Detail) generation, collision proxies, and multi-view inspection renders locally in Blender.
-- **Agent-First Architecture:** Exposes 25 MCP tools and a pre-built Agent Skill compatible with Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, and VS Code.
+- **Agent-First Architecture:** Exposes 27 MCP tools and a pre-built Agent Skill compatible with Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, and VS Code.
 - **Non-Destructive Iteration:** Preserves the raw `.glb` output so users and AI agents can revise face counts, scale, textures, or export formats (`.blend`, `.glb`, `.fbx`, `.obj`, `.stl`, `.ply`) without re-running GPU inference.
 
 ## Key Capabilities & Profiles
 
-- **High-Detail Geometry (`--profile quality`):** Uses TripoSG for detailed single-image or prompt-based 3D reconstruction.
+- **High-Detail Geometry (`--profile quality`):** Uses TripoSG with a T4 by default and projects the source colors into a 4K UV atlas in Blender.
+- **Material Maps:** Apply DeepBump normal and height estimation locally or run it on an image independently. [Texture model guide](https://github.com/JoaquimLegal/DrakeMesh/blob/main/docs/texture-models.md).
 - **Photo Projection (`--appearance projected`):** Keep the TripoSG geometry and project source photo pixels into a Blender UV atlas. Registered additional views contribute their own pixels. Hidden surfaces use an approximation.
 - **Textured Assets (`--appearance textured`):** Uses TripoSR with local 2048px UV texture baking in Blender.
 - **Game-Ready Props (`--profile mobile-game --collision convex`):** Generates optimized ~3k-triangle meshes, 512px textures, two LODs, and convex collision meshes.
